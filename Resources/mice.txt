@@ -1,0 +1,272 @@
+# mMOUSE : fiches des souris, lues par Sources/Cards.swift.
+# Une ligne : noms | identifiants de produit | dessin | commandes du dessin que le modèle n'a pas
+#   noms : formes que la souris peut annoncer, séparées par « ; » (casse et ponctuation ignorées, mots entiers).
+#   @vvvv : identifiant du fabricant des lignes suivantes (@0000 : toutes marques).
+# Reconnaissance par identifiant d'abord, puis par le nom le plus long qui s'applique.
+# Noms et identifiants relevés dans libratbag (MIT), rivalcfg (WTFPL), OpenRazer, ckb-next et Solaar
+# (GPL : seuls des faits en sont repris). Les lignes sans identifiant sont reconnues par le nom.
+
+@32C2
+ME_DW | 0012 | me-dw |
+
+@046D
+# Bureau
+M30 | 0085 | compact |
+M90;M100;B100 |  | compact | fwd bwd
+M150 | 4022 | compact | fwd bwd
+M170;M171;M175;M186;M190;M196 |  | compact | fwd bwd
+M185 | 4038 4054 | compact | fwd bwd
+M185/M235/M310 | 4055 | compact | fwd bwd
+M187 | 4019 | compact | fwd bwd
+M215 | 1020 | compact | fwd bwd
+M220;M221;M240;M280;M330;M331 |  | compact | fwd bwd
+M235;M315 |  | compact | fwd bwd
+M305 | 101F | compact | fwd bwd
+M310 | 1024 | compact | fwd bwd
+M325 | 400A | compact | fwd bwd
+M345 | 4017 | compact |
+M350;M350s;Pebble | 101C 4080 | compact | fwd bwd
+M500s | C093 | right |
+M505;B605 | 101D | compact |
+M510 | 1025 4051 | right |
+M515 | 4007 | compact |
+M525 | 4013 | compact |
+M535;M545;M546 | 4052 | compact |
+Wave Mouse M550 | 003C | right |
+M550;Signature M550 |  | right | fwd bwd dpi
+M585/M590;M585;M590 | 406B B01B | compact |
+M600 | 401A | compact |
+M650;Signature M650 |  | right | dpi
+M705 | 101B 406D | right |
+M720;M720 Triathlon | 405E B015 | right |
+M750;Signature M750 |  | right | dpi
+M850;M850 L;Signature M850 |  | m850l |
+POP Mouse |  | pop |
+Lift |  | lift |
+# Ergonomiques et trackballs
+M570 | 1028 | trackball |
+M575;ERGO M575 |  | trackball |
+MX Ergo | B01D 406F | trackball |
+USB Trackball;Marble;TrackMan Marble;Marble Mouse | C408 | orb |
+MX Vertical | B020 407B C08A | vertical |
+# Gamme MX
+MX Master | 4041 B012 4060 B017 B01E 4071 | thumbrest | tl tr
+MX Master 2S | B019 4069 | thumbrest | tl tr
+MX Master 3;MX Master 3 Mac | B023 4082 | thumbrest | tl tr
+MX Master 3S;MX Master 3S Mac | B034 | thumbrest | tl tr
+MX Master 3S for Business;MX Master 3S B | B035 | thumbrest | tl tr
+MX Master 4 | B042 | thumbrest | tl tr
+MX Anywhere 2;Anywhere MX 2 | 404A 4072 4063 B013 B018 B01F | compact |
+MX Anywhere 2S | B01A 406A | compact |
+MX Anywhere 3 | B025 4090 | compact |
+MX Anywhere 3S | B037 | compact |
+MX Anywhere 3B;MX Anywhere 3 for Business | B02D | compact |
+MX Anywhere;Anywhere Mouse MX;Anywhere MX | 1017 | compact |
+MX Revolution;M-RCL 124 | 1008 100C B007 | thumbrest | tl tr
+VX Revolution | 1006 100D 0612 | right |
+MX Air | 1007 100E | right |
+MX 1100 | 1014 | thumbrest |
+Performance MX;Performance Mouse MX | 101A | thumbrest |
+MX610 | 1001 | right |
+MX610 Left | 1004 | right |
+MX620 | 100A 1016 | right |
+VX Nano | 100B 100F | right |
+V400 | 1003 | right |
+V450;V450 Nano | 1005 1011 | compact |
+V550 Nano | 1013 | right |
+LX5 | 0036 | right |
+LX7 | 0039 | right |
+EX100 Mouse | 003F | right |
+# Jeu
+G5 | C049 C041 | right |
+G7 | C51A 1002 | right |
+G9 | C048 | right |
+G9x | C066 C249 | right |
+G102;G103;G203 | C084 C092 C09D | symmetric |
+G300;G300s | C246 | symmetric | fwd bwd
+G302 | C07F | symmetric |
+G303 | C080 | symmetric |
+G303 Shroud | C097 | symmetric |
+G304;G305;G309 | 4074 | symmetric |
+G402 | C07E | sniper | tl tr
+G403 | C083 | right |
+G403 Wireless | 405D C082 | right |
+G403 Hero | C08F | right |
+G500 | C068 | right |
+G500s | C24E | right |
+MX518 | C08E | right |
+G502;G502 Proteus Core | C07D | sniper |
+G502 Proteus Spectrum | C332 | sniper |
+G502 Hero;G502 SE Hero | C08B | sniper |
+G502 Lightspeed;G502 Hero Wireless | 407F C08D | sniper |
+G502 X | C099 | sniper |
+G502 X Wireless;G502 X Lightspeed | C098 409F | sniper |
+G502 X PLUS | 4099 C095 | sniper |
+G600 | C24A | grid |
+G602 | 402C | six | tl tr
+G603 | 406C B01C | right |
+G604 | 4085 B024 | six |
+G700 | C531 C06B 1023 | right |
+G700s | C07C 102A | right |
+G703 | C087 4070 | right |
+G703 Hero | 4086 C090 | right |
+G705 | C096 409D B02E | right |
+G900 | C081 4053 | symmetric |
+G903 | C086 4067 | symmetric |
+G903 Hero | C091 4087 | symmetric |
+G Pro;GPro;G Pro Gaming Mouse | C085 C08C | symmetric |
+G Pro Wireless;PRO Wireless | 4079 C088 | symmetric |
+PRO X Wireless;PRO X Superlight;PRO X 2;G Pro X Superlight | 4093 C094 | symmetric | dpi
+
+@1532
+# DeathAdder, Mamba
+DeathAdder | | right |
+DeathAdder 3.5G;DeathAdder 3.5G Black | 0016 0029 | right | dpi
+DeathAdder 1800 | 0038 | right |
+DeathAdder 2000 | 004F 005F | right |
+DeathAdder 2013 | 0037 | right |
+DeathAdder 3500 | 0054 | right |
+DeathAdder Chroma | 0043 | right |
+DeathAdder Elite | 005C | right |
+DeathAdder Essential | 006E 0071 0098 | right |
+DeathAdder V2 | 0084 | right |
+DeathAdder V2 Mini | 008C | right |
+DeathAdder V2 Lite | 00A1 | right |
+DeathAdder V2 Pro | 007C 007D | right |
+DeathAdder V2 X HyperSpeed | 009C | right |
+DeathAdder V3 | 00B2 | right | dpi
+DeathAdder V3 Pro | 00B6 00B7 00C2 00C3 | right | dpi
+DeathAdder V3 HyperSpeed | 00C4 00C5 | right |
+DeathAdder V4 Pro | 00BE 00BF | right | dpi
+Mamba;Mamba Wireless | 0072 0073 | right |
+Mamba 2012 | 0024 0025 | right |
+Mamba Chroma | 0044 0045 | right |
+Mamba Tournament Edition | 0046 | right |
+Mamba Elite | 006C | right |
+Imperator | 002F | right |
+# Symétriques
+Viper | 0078 | symmetric | dpi
+Viper Mini | 008A | symmetric |
+Viper Mini SE;Viper Mini Signature Edition | 009E 009F | symmetric | dpi
+Viper Ultimate | 007A 007B | symmetric | dpi
+Viper 8KHz | 0091 | symmetric | dpi
+Viper V2 Pro | 00A5 00A6 | symmetric | dpi
+Viper V3 HyperSpeed | 00B8 | symmetric |
+Viper V3 Pro | 00C0 00C1 | symmetric | dpi
+Viper V3 Pro SE | 00DE 00DF | symmetric | dpi
+Viper V4 Pro | 00E5 00E6 | symmetric | dpi
+Lancehead | 0059 005A | symmetric |
+Lancehead Wireless | 006F 0070 | symmetric |
+Lancehead Tournament Edition | 0060 | symmetric |
+Cobra | 00A3 | symmetric |
+Cobra Pro | 00AF 00B0 | symmetric |
+Cobra HyperSpeed | 00DA 00DB | symmetric |
+Diamondback | 004C | symmetric |
+Taipan | 0034 | symmetric |
+Ouroboros | 0032 | symmetric |
+# Compactes
+Abyssus | 0042 | compact | fwd bwd
+Abyssus 1800 | 0020 | compact | fwd bwd
+Abyssus 2000 | 005E | compact | fwd bwd
+Abyssus V2 | 005B | compact |
+Abyssus Essential | 006B | compact |
+Abyssus Elite | 006A | compact |
+Orochi | 0013 0039 0048 | compact |
+Orochi V2 | 0094 0095 00E0 | compact |
+Atheris | 0062 | compact |
+Pro Click Mini | 009A | compact |
+# Repose-pouce, verticales
+Basilisk | 0064 | thumbrest | tl tr wp wm
+Basilisk Essential | 0065 | thumbrest | tl tr wp wm
+Basilisk X HyperSpeed | 0083 | thumbrest | tl tr wp wm
+Basilisk V2 | 0085 | thumbrest | tl tr wp wm
+Basilisk Ultimate | 0086 0088 | thumbrest | tl tr wp wm
+Basilisk V3 | 0099 00CB | thumbrest | wp wm
+Basilisk V3 Pro | 00AA 00AB 00CC 00CD 00D6 00D7 | thumbrest | wp wm
+Basilisk V3 X HyperSpeed | 00B9 | thumbrest | tl tr wp wm
+Basilisk Mobile | 00D3 00D4 | thumbrest | wp wm
+Pro Click | 0077 0080 | thumbrest | wp wm
+Pro Click V2 | 00D0 00D1 | thumbrest |
+Pro Click Vertical;Pro Click V2 Vertical | 00C7 00C8 | vertical |
+# Pavé latéral
+Naga | 0015 | grid |
+Naga Epic | 001F | grid |
+Naga Epic Chroma | 003E 003F | grid |
+Naga 2012 | 002E | grid |
+Naga 2014 | 0040 | grid |
+Naga Chroma | 0053 | grid |
+Naga Trinity | 0067 | grid |
+Naga Left Handed;Naga Left Handed Edition | 008D | grid |
+Naga Pro | 008F 0090 | grid |
+Naga V2 Pro | 00A7 00A8 | grid |
+Naga V2 HyperSpeed | 00B4 | grid |
+Naga X | 0096 | grid |
+Naga Hex | 0036 0041 | six |
+Naga Hex V2 | 0050 | six |
+
+@1038
+Aerox 3 | 1836 | symmetric |
+Aerox 3 Wireless | 1838 183A 1878 187A | symmetric |
+Aerox 5 | 1850 | right |
+Aerox 5 Wireless | 1852 1854 185C 185E 1860 1862 | right |
+Aerox 9;Aerox 9 Wireless | 1858 185A 1874 1876 | grid |
+Kana v2 | 137A | symmetric |
+Kinzu;Kinzu v2;Kinzu v3 | 1366 1378 1388 | symmetric | fwd bwd
+Prime | 182E 182A 1856 | right |
+Prime+ | 182C | right |
+Prime Mini | 184D | right |
+Prime Wireless | 1840 1842 | right |
+Prime Mini Wireless | 1848 184A | right |
+Rival | 1384 1392 1394 | right |
+Rival 95 | 1704 1706 1707 | symmetric |
+Rival 100;Rival 105 | 1702 1708 170A 170B 170C 1814 | symmetric |
+Rival 106;Rival 110 | 1729 1816 | symmetric |
+Rival 3 | 1824 184C | symmetric |
+Rival 3 Gen 2 | 1870 | symmetric |
+Rival 3 Wireless | 1830 | symmetric |
+Rival 3 Wireless Gen 2 | 1872 | symmetric |
+Rival 300 | 1710 1712 1714 1716 1718 171A 171C | right |
+Rival 300S | 1810 | right |
+Rival 310 | 171E 1720 1736 | right |
+Rival 5 | 183C 183E | right |
+Rival 500 | 170E | six |
+Rival 600 | 1724 172E | right |
+Rival 650 | 1726 172B | right |
+Rival 700;Rival 710 | 1700 1730 | right |
+Sensei | | symmetric |
+Sensei Raw | 1362 1369 136D 136F 1380 1390 | symmetric |
+Sensei 310 | 1722 | symmetric |
+Sensei Ten | 1832 1834 | symmetric |
+
+@1B1C
+Dark Core | 1B35 1B64 | thumbrest | tl tr wp wm
+Dark Core SE | 1B4B 1B51 | thumbrest | tl tr wp wm
+Dark Core RGB Pro | 1B80 1B81 | thumbrest | tl tr wp wm
+Dark Core RGB Pro SE | 1B7E 1B7F | thumbrest | tl tr wp wm
+Glaive | 1B34 | right |
+Glaive Pro;Glaive RGB Pro | 1B74 | right |
+Harpoon | 1B3C | right |
+Harpoon Pro;Harpoon RGB Pro | 1B75 | right |
+Harpoon Wireless;Harpoon RGB Wireless | 1B5E 1B65 | right |
+Ironclaw | 1B5D | right |
+Ironclaw Wireless;Ironclaw RGB Wireless | 1B4C 1B66 | right |
+Katar | 1B22 | compact |
+Katar Pro | 1B93 | compact |
+Katar Pro XT;Katar Elite | 1BAC | compact |
+M55 | 1B70 | symmetric |
+M65 | 1B12 | sniper | tl tr
+M65 Pro | 1B2E | sniper | tl tr
+M65 RGB Elite;M65 RGB Ultra | 1B5A | sniper | tl tr
+M75 | | symmetric |
+M95 | 1B06 | grid |
+Nightsabre | | right |
+Nightsword | 1B5C | right |
+Sabre | 1B14 1B19 1B2F 1B32 | right |
+Scimitar | 1B1E | grid |
+Scimitar Pro | 1B3E | grid |
+Scimitar Elite | 1B8B 1BE3 | grid |
+
+@0000
+# Mots qui disent la forme, quelle que soit la marque.
+Trackball | | trackball |
+Vertical | | vertical |

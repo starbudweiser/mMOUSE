@@ -80,6 +80,7 @@ struct MouseDrawing: View {
                         let p = SVGPath.path(e)
                         switch e.c {
                         case "body": d.fill(p, with: .color(C.control)); d.stroke(p, with: .color(C.borderControl), lineWidth: 1.1)
+                        case "ball": d.fill(p, with: .color(C.controlStrong)); d.stroke(p, with: .color(C.borderControl), lineWidth: 1.1)
                         case "led": d.fill(p, with: .color(C.accent))
                         case "dot": d.fill(p, with: .color(C.textMuted))
                         default: d.stroke(p, with: .color(C.borderControl), style: StrokeStyle(lineWidth: e.c == "ln" ? 0.9 : 1, lineCap: .round))

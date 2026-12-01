@@ -231,7 +231,7 @@ final class Model: ObservableObject {
         if l.names?.isEmpty == true { l.names = nil }
         config.layout[deviceKey] = l == DeviceLayout() ? nil : l
     }
-    var automaticDrawing: Drawing { Drawings.match(current?.name ?? "") }
+    var automaticDrawing: Drawing { Drawings.match(current?.name ?? "", vendor: current?.vendorID ?? 0, product: current?.productID ?? 0) }
     var drawing: Drawing { Drawings.find(layout.shape) ?? automaticDrawing }
     func setShape(_ id: String?) { editLayout { $0.shape = id } }
 

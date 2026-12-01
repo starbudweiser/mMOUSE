@@ -41,6 +41,11 @@ enum Capture {
             let spots = [back: "bwd", forward: "fwd", full: "dpi", Signal(kind: .pan, code: 1): "wp"]
             m.config.layout = ["1234:0001": DeviceLayout(shape: "thumbrest", places: Dictionary(uniqueKeysWithValues: spots.map { ($0.key.id, Place(spot: $0.value, v: "side")) }))]
         }
+        // `MMOUSE_MOUSE="nom annoncé"` : une seule souris de ce nom, pour voir le dessin que sa fiche choisit.
+        if let name = ProcessInfo.processInfo.environment["MMOUSE_MOUSE"] {
+            m.mice = [Mouse(name: name, connected: true)]; m.selection = name
+            m.config.devices = [:]; m.config.layout = [:]
+        }
         if let name = ProcessInfo.processInfo.environment["MMOUSE_SELECT"] { m.selection = m.mice.first { $0.name.contains(name) }?.name ?? m.selection }
         switch screen {
         case "buttons": m.tab = .buttons

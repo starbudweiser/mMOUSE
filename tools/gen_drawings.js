@@ -14,8 +14,8 @@ function elements(svg){const out=[];let cls=null,rot=null;
  return out}
 const bars=(p,step)=>{const m=p.match(/x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/);if(!m)return;const [x,y,w,h]=m.slice(1).map(Number);let d='';for(let k=y+step;k<y+h-1;k+=step)d+=`M${n(x+3)} ${n(k)}h${n(w-6)}`;return d};
 // Nom affiché d'un repère (clé de L10n) : « spot.<identifiant> », sauf bouton du dessus.
-const label=(d,id)=>({'me-dw':{dpi:'spot.dpi'},pop:{dpi:'spot.emoji'},sniper:{dpi:'spot.dpip',dpi2:'spot.dpim'}}[d]||{})[id]||(id==='dpi'?'spot.top':/^g\d+$/.test(id)?'spot.grid':'spot.'+id);
-const one=model=>d=>({id:d.id,name:d.name,model,match:d.match,signals:d.signals||{},top:elements(d.top),side:elements(d.side),
+const label=(d,id)=>({'me-dw':{dpi:'spot.dpi'},pop:{dpi:'spot.emoji'},sniper:{dpi:'spot.dpip',dpi2:'spot.dpim'},orb:{bwd:'spot.smallLeft',fwd:'spot.smallRight'}}[d]||{})[id]||(id==='dpi'?'spot.top':/^g\d+$/.test(id)?'spot.grid':'spot.'+id);
+const one=model=>d=>({id:d.id,name:d.name,model,signals:d.signals||{},top:elements(d.top),side:elements(d.side),
  spots:d.spots.map(s=>({id:s.id,label:label(d.id,s.id),v:s.v,x:n(s.x),y:n(s.y),part:s.p?elements(s.p):[],...(s.share?{share:s.share}:{}),...(s.p&&(s.id==='mc'||s.id==='wp')?{ridges:bars(s.p,s.id==='mc'?5:4)}:{}),...(s.grid?{grid:true}:{})}))});
 const all={drawings:[...MODELS.map(one(true)),...SHAPES.map(one(false))]};
 fs.writeFileSync(path.join(__dirname,'..','Resources','drawings.json'),JSON.stringify(all)+'\n');

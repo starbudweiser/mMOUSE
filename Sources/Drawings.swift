@@ -1,5 +1,5 @@
-// mMOUSE — schémas des souris (Resources/drawings.json, généré depuis tools/drawings.js) : modèles reconnus par leur nom,
-// gabarits par famille pour les autres, et tracés SVG simples convertis en `Path`.
+// mMOUSE — schémas des souris (Resources/drawings.json, généré depuis tools/drawings.js) : modèles dessinés un à un,
+// gabarits par famille pour les autres, et tracés SVG simples convertis en `Path`. La fiche de la souris (Cards) choisit.
 import SwiftUI
 
 struct Drawing: Decodable {
@@ -15,10 +15,9 @@ struct Drawing: Decodable {
     }
     let id, name: String
     let model: Bool
-    let match: [String]
     let signals: [String: String]   // signaux connus d'un modèle → repère
     let top, side: [Element]
-    let spots: [Spot]
+    var spots: [Spot]
     var title: String { model ? name : L.t(name) }
     func spot(_ id: String?) -> Spot? { spots.first { $0.id == id } }
 }
@@ -32,12 +31,13 @@ enum Drawings {
               let data = try? Data(contentsOf: url), let f = try? JSONDecoder().decode(File.self, from: data) else { return [] }
         return f.drawings
     }
-    static let empty = Drawing(id: "", name: "shape.right", model: false, match: [], signals: [:], top: [], side: [], spots: [])
+    static let empty = Drawing(id: "", name: "shape.right", model: false, signals: [:], top: [], side: [], spots: [])
     static func find(_ id: String?) -> Drawing? { all.first { $0.id == id } }
-    /// Modèle reconnu d'abord, famille d'après le nom ensuite, droitière sinon.
-    static func match(_ mouseName: String) -> Drawing {
-        let n = mouseName.lowercased()
-        return all.first { $0.match.contains { n.contains($0) } } ?? find("right") ?? empty
+    /// Dessin de la fiche reconnue, sans les commandes que le modèle n'a pas ; droitière complète sinon.
+    static func match(_ name: String, vendor: Int = 0, product: Int = 0) -> Drawing {
+        guard let card = Cards.find(name: name, vendor: vendor, product: product), var d = find(card.drawing) else { return find("right") ?? empty }
+        d.spots.removeAll { card.missing.contains($0.id) }
+        return d
     }
     /// Boutons standard : numéro CGEvent → repère.
     static let standard = [1: "rc", 2: "mc", 3: "bwd", 4: "fwd"]

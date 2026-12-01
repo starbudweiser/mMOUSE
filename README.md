@@ -15,7 +15,7 @@
 - Scrolling: system, lines or pixels per notch, reverse direction per axis, ⇧ ⌘ ⌥ ⌃ + wheel (horizontal, zoom, precise, fast). Trackpads are left alone.
 - Pointer: speed, sensitivity, acceleration off. macOS values are restored when mMOUSE stops.
 - Your mouse, as it is: **Detect a button** records whatever each control really sends (mouse button, keystroke, horizontal wheel, media command), so the list matches your model. Each one can be reassigned.
-- A drawing of your mouse: a plain schematic (a known model, or a family shape you pick) with one numbered marker per control. Click or drag on the drawing to place and rename controls; press a button and its marker lights up.
+- A drawing of your mouse: a plain schematic (a known model, or a family shape you pick) with one numbered marker per control. Listed Logitech, Razer, SteelSeries and Corsair mice are recognised by their USB or Bluetooth identifier, then by name, and their drawing leaves out the controls the model lacks. Behind a Logitech Unifying or Bolt receiver macOS only sees the receiver, so you pick the shape yourself. Click or drag on the drawing to place and rename controls; press a button and its marker lights up.
 - Actions: pages, Mission Control and desktops, media, brightness, other mouse button, keyboard shortcut. The left button is never remapped.
 - Service: start at login, restart after a crash, menu bar, Dock, both or neither. ⌃⌥⌘M pauses everything.
 - Logi Options+: full block and restore, without uninstalling anything. Keyboards lose their Logitech settings while it is blocked.
@@ -27,7 +27,7 @@ macOS asks for the Accessibility permission. Mouse identification and pointer se
 
 ## Français
 
-mMOUSE règle vos souris sous macOS : sens et distance de la molette, vitesse et accélération du pointeur, actions des boutons. Un schéma de la souris montre où se trouve chaque commande détectée. L'application peut démarrer avec la session et bloquer Logi Options+ de façon réversible. Les profils par application, les gestes, le défilement fluide et les réglages matériels Logitech arriveront ensuite.
+mMOUSE règle vos souris sous macOS : sens et distance de la molette, vitesse et accélération du pointeur, actions des boutons. Un schéma de la souris montre où se trouve chaque commande détectée. Les souris Logitech, Razer, SteelSeries et Corsair fichées reçoivent leur propre dessin ; derrière un récepteur Logitech Unifying ou Bolt, choisissez la forme vous-même. L'application peut démarrer avec la session et bloquer Logi Options+ de façon réversible. Les profils par application, les gestes, le défilement fluide et les réglages matériels Logitech arriveront ensuite.
 
 ## Development
 

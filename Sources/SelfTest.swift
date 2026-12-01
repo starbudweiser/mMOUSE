@@ -77,12 +77,50 @@ enum SelfTest {
         } else { check(false, "création d'un événement") }
 
         // Dessins : tous chargés, tracés lisibles, noms de repères traduits, signaux connus rattachés à un repère.
-        check(Drawings.all.count >= 12 && Drawings.find("right") != nil, "dessins chargés")
+        check(Drawings.all.count >= 14 && Drawings.find("right") != nil, "dessins chargés")
         check(Drawings.all.allSatisfy { d in (d.top + d.side + d.spots.flatMap(\.part)).allSatisfy { !SVGPath.path($0).isEmpty } }, "tracés lisibles")
         check(Drawings.all.allSatisfy { d in d.spots.allSatisfy { L.table[$0.label] != nil } && (d.model || L.table[d.name] != nil) }, "noms des repères")
         check(Drawings.all.allSatisfy { d in d.signals.values.allSatisfy { d.spot($0) != nil } }, "signaux rattachés")
         check(SVGPath.parse("M10 10h5v5q-2 2 -5 0Z").boundingRect.maxX == 15 && SVGPath.parse("M0 0 10 0 10 10").boundingRect.height == 10, "tracé relatif et répété")
         check(Drawings.match("Acme MX Master 3").id == "thumbrest" && Drawings.match("Wireless Mouse").id == "right", "forme d'après le nom")
+
+        // Fiches : cohérentes avec les dessins, identifiants uniques, chaque nom mène au bon dessin.
+        let cards = Cards.all
+        check(cards.count >= 200, "fiches chargées")
+        for card in cards {
+            let ids = Set(Drawings.find(card.drawing)?.spots.map(\.id) ?? [])
+            check(!ids.isEmpty && card.missing.isSubset(of: ids) && !card.missing.contains("lc"), "fiche « \(card.title) » : dessin et commandes")
+            for p in card.products { check(Cards.find(name: "USB Mouse", vendor: card.vendor, product: p)?.title == card.title, "fiche « \(card.title) » : identifiant \(String(p, radix: 16))") }
+            for name in card.names {
+                let found = Cards.find(name: "Acme \(name)", vendor: card.vendor)
+                check(found?.drawing == card.drawing && found?.missing == card.missing, "fiche « \(card.title) » : nom « \(name) »")
+            }
+        }
+        let products = cards.flatMap { c in c.products.map { "\(c.vendor):\($0)" } }
+        check(Set(products).count == products.count, "identifiants uniques")
+        let announced: [(String, Int, Int, String?)] = [
+            ("ME DW", 0x32C2, 0x0012, "ME_DW"), ("Logi M650 L", 0x046D, 0, "M650"), ("MX Master 3S", 0x046D, 0xB034, "MX Master 3S"),
+            ("MX Master 3 Mac", 0, 0, "MX Master 3"), ("Logi POP Mouse", 0x046D, 0, "POP Mouse"), ("LIFT", 0x046D, 0, "Lift"),
+            ("USB Gaming Mouse", 0x046D, 0xC08B, "G502 Hero"), ("Razer DeathAdder V3 Pro", 0x1532, 0, "DeathAdder V3 Pro"),
+            ("Razer Pro Click V2 Vertical Edition", 0x1532, 0, "Pro Click Vertical"), ("Razer DeathAdder V9", 0x1532, 0xFFFF, "DeathAdder"),
+            ("SteelSeries Aerox 9 Wireless", 0x1038, 0, "Aerox 9"), ("SteelSeries Rival 3 Wireless", 0x0111, 0, "Rival 3 Wireless"),
+            ("CORSAIR M65 RGB ELITE Gaming Mouse", 0x1B1C, 0, "M65 RGB Elite"), ("USB Receiver", 0x046D, 0xC548, nil),
+            ("Wireless Mouse", 0, 0, nil), ("Viper", 0x046D, 0, nil), ("M6500", 0, 0, nil)]
+        for (name, vendor, product, expected) in announced {
+            check(Cards.find(name: name, vendor: vendor, product: product)?.title == expected, "reconnaissance de « \(name) »")
+        }
+        let small = Drawings.match("Logi M185", vendor: 0x046D), master = Drawings.match("MX Master 3S", vendor: 0x046D)
+        check(small.id == "compact" && small.spot("fwd") == nil && small.spot("mc") != nil, "compacte sans boutons latéraux")
+        check(master.spot("tl") == nil && master.spot("wp") != nil && Drawings.find("thumbrest")?.spot("tl") != nil, "gabarit intact, dessin ajusté")
+        let shapes: [(String, Int, Int, String, Bool)] = [("USB Trackball", 0x046D, 0xC408, "orb", false), ("Logitech G604", 0x046D, 0, "six", true),
+            ("Razer Naga Hex V2", 0x1532, 0, "six", true), ("Logitech G502 HERO", 0x046D, 0, "sniper", true), ("Corsair M65 RGB Elite", 0x1B1C, 0, "sniper", false)]
+        for (name, vendor, product, shape, tilt) in shapes {
+            let d = Drawings.match(name, vendor: vendor, product: product)
+            check(d.id == shape && (d.spot("tl") != nil) == tilt, "dessin de « \(name) »")
+        }
+        check(Drawings.match("Wireless Mouse").spots.count == Drawings.find("right")?.spots.count, "souris inconnue : droitière complète")
+        check(Cards.parse("# x\n@1\nA ; B | 0a 0B | right | dpi\nligne fausse").map(\.names) == [["A", "B"]], "lecture des fiches")
+
         if let d = Drawings.find("right") {
             let b = Signal.button(3), k = Signal.key(124, .maskControl)
             check(Model.place(b, in: d, layout: DeviceLayout())?.spot == "bwd" && Model.place(k, in: d, layout: DeviceLayout()) == nil, "place automatique")

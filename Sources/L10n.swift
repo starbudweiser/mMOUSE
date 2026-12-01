@@ -58,6 +58,8 @@ enum L {
         "spot.bwd": ["Pouce arrière", "Back button", "Botón atrás", "Tasto indietro"],
         "spot.sn": ["Bouton sniper", "Sniper button", "Botón sniper", "Tasto sniper"],
         "spot.ball": ["Boule", "Ball", "Bola", "Sfera"],
+        "spot.smallLeft": ["Petit gauche", "Small left", "Pequeño izquierdo", "Piccolo sinistro"],
+        "spot.smallRight": ["Petit droit", "Small right", "Pequeño derecho", "Piccolo destro"],
         "spot.grid": ["Pavé %d", "Keypad %d", "Teclado %d", "Tastierino %d"],
         "spot.free": ["Bouton %d", "Button %d", "Botón %d", "Pulsante %d"],
         "shape.right": ["Droitière", "Right-handed", "Para diestros", "Per destrimani"],
@@ -66,6 +68,8 @@ enum L {
         "shape.compact": ["Compacte", "Compact", "Compacto", "Compatto"],
         "shape.vertical": ["Verticale", "Vertical", "Vertical", "Verticale"],
         "shape.trackball": ["Trackball", "Trackball", "Trackball", "Trackball"],
+        "shape.orb": ["Trackball à boule centrale", "Center-ball trackball", "Trackball de bola central", "Trackball a sfera centrale"],
+        "shape.six": ["Six boutons au pouce", "Six thumb buttons", "Seis botones de pulgar", "Sei tasti al pollice"],
         "shape.sniper": ["Avec bouton sniper", "With sniper button", "Con botón sniper", "Con tasto sniper"],
         "shape.grid": ["À pavé latéral", "With side keypad", "Con teclado lateral", "Con tastierino laterale"],
 
