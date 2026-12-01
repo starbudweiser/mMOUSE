@@ -30,7 +30,7 @@ Pointer settings and Mission Control rely on private macOS interfaces. A HID ser
 
 ## Adapting to the mouse
 
-Many mice send keystrokes from their side buttons. During detection the event tap also reads key and media events, keeps only those whose sender is a mouse (`CGEventCopyIOHIDEvent`), and stores them per device. Outside detection, keys are read only while the mouse drawing is on screen (to light up the control being pressed) or when one of these controls has been reassigned; events from keyboards are ignored. A control handled inside the mouse (resolution, device switch) sends nothing and cannot be seen.
+Many mice send keystrokes from their side buttons. During detection the event tap also reads key and media events, keeps only those whose sender is a mouse (`CGEventCopyIOHIDEvent`), and stores them per device. Button events carry no sender: during detection they are attributed to the mouse shown in the window. Outside detection, keys are read only while the mouse drawing is on screen (to light up the control being pressed) or when one of these controls has been reassigned; events from keyboards are ignored. A control handled inside the mouse (resolution, device switch) sends nothing and cannot be seen.
 
 ## Drawings
 

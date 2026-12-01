@@ -192,7 +192,12 @@ final class Model: ObservableObject {
     func action(_ s: Signal) -> ButtonAction { profile.action(s.actionKey(deviceKey)) }
     func setAction(_ s: Signal, _ a: ButtonAction) { profile.set(s.actionKey(deviceKey), a) }
 
-    func learn(_ signal: Signal, from device: String) {
+    /// Un clic sans appareil connu revient à la souris affichée.
+    nonisolated static func owner(_ signal: Signal, device: String, shown: String) -> String {
+        device.isEmpty && signal.kind == .button ? shown : device
+    }
+    func learn(_ signal: Signal, from sender: String) {
+        let device = Self.owner(signal, device: sender, shown: deviceKey)
         guard detecting, !device.isEmpty else { return }
         if let mouse = mice.first(where: { $0.identifier == device }) { selection = mouse.name }
         var list = config.devices[device] ?? []

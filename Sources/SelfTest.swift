@@ -93,6 +93,9 @@ enum SelfTest {
             check(Model.freePoint("top", CGPoint(x: 300, y: 100)).x == 214 && Model.freePoint("side", CGPoint(x: 120, y: 0)).y == 80, "point libre près de la souris")
         } else { check(false, "gabarit droitier") }
 
+        check(Model.owner(.button(2), device: "", shown: "1111:0001") == "1111:0001" && Model.owner(.button(2), device: "2222:0002", shown: "1111:0001") == "2222:0002", "clic sans appareil : souris affichée")
+        check(Model.owner(arrow, device: "", shown: "1111:0001").isEmpty, "touche sans appareil : ignorée")
+
         let problems = L.problems()
         check(problems.isEmpty, "langues : \(problems.joined(separator: ", "))")
 

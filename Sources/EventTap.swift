@@ -94,9 +94,12 @@ final class EventTap: @unchecked Sendable {
     private func press(_ signal: Signal, _ device: String, at point: CGPoint, repeated: Bool = false) -> Bool {
         let (p, capture) = lock.withLock { (profile, capturing) }
         if capture {
-            guard !device.isEmpty else { return false }   // pavé tactile ou appareil inconnu : laissé intact pendant la détection
+            // Un clic n'indique pas de quel appareil il vient (constaté sur macOS 27) : il est appris quand même.
+            // Touches, molette et média d'un appareil inconnu restent intacts.
+            guard !device.isEmpty || signal.kind == .button else { return false }
             if !repeated, let f = onLearn { DispatchQueue.main.async { f(signal, device) } }
-            return true
+            // Un clic droit sans appareil connu peut venir du pavé tactile : appris, mais laissé passer.
+            return !(device.isEmpty && signal.code == 1)
         }
         let a = p.action(signal.actionKey(device))
         if !repeated { report(.control(signal, a)) }
