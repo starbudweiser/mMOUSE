@@ -66,8 +66,9 @@ struct Check: View {
         Button(action: action) {
             HStack(alignment: .center, spacing: 8) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: radio ? 8 : 4).fill(on ? C.accent : C.surface)
-                    RoundedRectangle(cornerRadius: radio ? 8 : 4).strokeBorder(on ? C.accent : C.borderControl, lineWidth: 1.5)
+                    // Rayon en arc de cercle : en « continu », un bouton radio prend une forme d'octogone.
+                    RoundedRectangle(cornerRadius: radio ? 8 : 4, style: .circular).fill(on ? C.accent : C.surface)
+                    RoundedRectangle(cornerRadius: radio ? 8 : 4, style: .circular).strokeBorder(on ? C.accent : C.borderControl, lineWidth: 1.5)
                     if on {
                         if radio { Circle().fill(C.onAccent).frame(width: 6, height: 6) }
                         else { Image(systemName: "checkmark").font(ui(9, .bold)).foregroundStyle(C.onAccent) }
