@@ -17,8 +17,9 @@ struct MouseDrawing: View {
         ["side", "top"].enumerated().map { i, v in
             let crop = !compact ? CGRect(x: 0, y: 0, width: Drawings.width, height: Drawings.height)
                 : v == "top" ? CGRect(x: 71, y: 0, width: 180, height: Drawings.height) : CGRect(x: 40, y: 0, width: 242, height: Drawings.height)
-            let w = size.width / 2, k = min(w / crop.width, size.height / crop.height)
-            return Pane(v: v, crop: crop, k: k, origin: CGPoint(x: CGFloat(i) * w + (w - crop.width * k) / 2, y: (size.height - crop.height * k) / 2))
+            // En réduit, la légende garde sa place sous le dessin.
+            let w = size.width / 2, h = size.height - (compact ? 10 : 0), k = min(w / crop.width, h / crop.height)
+            return Pane(v: v, crop: crop, k: k, origin: CGPoint(x: CGFloat(i) * w + (w - crop.width * k) / 2, y: (h - crop.height * k) / 2))
         }
     }
 

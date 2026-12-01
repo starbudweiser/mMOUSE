@@ -38,6 +38,8 @@ enum Capture {
             m.config.devices = ["1234:0001": [.button(2), back, forward, full, Signal(kind: .pan, code: 1)]]
             m.config.general.buttons = ["2": ButtonAction(kind: .missionControl), back.actionKey("1234:0001"): ButtonAction(kind: .back),
                                         forward.actionKey("1234:0001"): ButtonAction(kind: .forward)]
+            let spots = [back: "bwd", forward: "fwd", full: "dpi", Signal(kind: .pan, code: 1): "wp"]
+            m.config.layout = ["1234:0001": DeviceLayout(shape: "thumbrest", places: Dictionary(uniqueKeysWithValues: spots.map { ($0.key.id, Place(spot: $0.value, v: "side")) }))]
         }
         if let name = ProcessInfo.processInfo.environment["MMOUSE_SELECT"] { m.selection = m.mice.first { $0.name.contains(name) }?.name ?? m.selection }
         switch screen {
