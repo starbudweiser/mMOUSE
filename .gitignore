@@ -1,0 +1,10 @@
+.DS_Store
+*.app
+build/
+.claude/
+assets/*.iconset
+Icon?
+# notes de travail, gardées en local
+ETAT.md
+CLAUDE.md
+maquettes/

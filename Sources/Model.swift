@@ -1,0 +1,225 @@
+// mMOUSE — état de l'application : réglages, souris, moteur. Tout changement de réglage est appliqué et enregistré aussitôt.
+import AppKit
+import IOKit.hid
+import SwiftUI
+
+enum Tab: Int, CaseIterable { case overview, buttons, scroll, pointer, gestures }
+enum LogiPrompt { case none, block }
+
+struct LogLine: Identifiable { let id = UUID(); let source: String; let result: String }
+
+@MainActor
+final class Model: ObservableObject {
+    static let shared = Model()
+    /// Captures et essais : aucun effet sur le système (ni interception, ni pointeur, ni Logitech, ni agent, ni écriture).
+    var preview = false
+
+    @Published var config = Config() { didSet { if oldValue != config { changed(from: oldValue) } } }
+    @Published var suspended = false { didSet { applyEngine() } }
+    @Published var trusted = false
+    @Published var inputMonitoring = false
+    @Published var mice: [Mouse] = []
+    @Published var selection = ""
+    @Published var tab = Tab.overview
+    @Published var showSettings = false
+    @Published var logi = LogiBlocker.State()
+    @Published var logiBusy = false
+    @Published var prompt = LogiPrompt.none
+    @Published var log: [LogLine] = []
+    @Published var selected = Signal.button(3)
+    @Published var detecting = false
+    @Published var detected = 0                        // commandes apprises pendant la détection en cours
+    @Published var recording = false
+    @Published var serviceInstalled = false
+    @Published var systemSpeed = 0.69
+
+    let startDate = Date()
+    private var paired: [Mouse] = []
+    private var senders: [UInt64: String] = [:]
+    private var timer: Timer?
+    private var ticks = 0
+
+    var profile: Profile {
+        get { config.general }
+        set { config.general = newValue }
+    }
+    var current: Mouse? { mice.first { $0.name == selection } ?? mice.first }
+    var active: Bool { config.app.setupDone && !suspended }
+
+    func start() {
+        config = preview ? config : Config.load()
+        refresh(); scanBluetooth()
+        EventTap.shared.onEvent = { e in MainActor.assumeIsolated { Model.shared.record(e) } }
+        EventTap.shared.onLearn = { s, d in MainActor.assumeIsolated { Model.shared.learn(s, from: d) } }
+        HIDListener.shared.onSignal = { s, d in Model.shared.direct(s, from: d) }
+        applyEngine()
+        if preview { return }
+        timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in MainActor.assumeIsolated { Model.shared.tick() } }
+    }
+
+    private func tick() {
+        ticks += 1
+        refresh()
+        if ticks % 20 == 0 { scanBluetooth() }
+        applyEngine()
+        reconcileLogi()
+    }
+
+    func refresh() {
+        let t = EventTap.trusted; if t != trusted { trusted = t }
+        let i = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted; if i != inputMonitoring { inputMonitoring = i }
+        let services = HIDServices.shared.mice()
+        senders = Dictionary(services.compactMap { s in UInt64(s.id).map { ($0, s.mouse.identifier) } }, uniquingKeysWith: { a, _ in a })
+        let list = Bluetooth.merge(live: services.map(\.mouse), paired: paired)
+        if list != mice { mice = list }
+        if !mice.contains(where: { $0.name == selection }) { selection = mice.first?.name ?? "" }
+        if !config.general.pointer.custom, let v = HIDServices.shared.currentSpeed(), v != systemSpeed { systemSpeed = v }
+        if !preview { let s = ServiceAgent.isInstalled; if s != serviceInstalled { serviceInstalled = s } }
+        if ticks % 2 == 0 { refreshLogi() }
+    }
+    func scanBluetooth() {
+        if preview { paired = Bluetooth.pairedMice(); refresh(); return }
+        DispatchQueue.global(qos: .utility).async {
+            let p = Bluetooth.pairedMice()
+            DispatchQueue.main.async {
+                // Le système n'annonce pas la batterie à chaque relevé : on garde la dernière valeur connue d'une souris connectée.
+                let old = Model.shared.paired
+                Model.shared.paired = p.map { n in var n = n; if n.connected && n.battery == nil { n.battery = old.first { $0.name == n.name }?.battery }; return n }
+                Model.shared.refresh()
+            }
+        }
+    }
+
+    func applyEngine() {
+        guard !preview else { return }
+        EventTap.shared.update(config.general, devices: senders)
+        if (active || detecting) && trusted { EventTap.shared.start() } else { EventTap.shared.stop() }
+        // Lecture directe des souris : pendant une détection, ou si une de leurs commandes ignorées par macOS est réaffectée.
+        let direct = config.general.buttons.keys.filter { $0.contains("|consumer:") }.map { String($0.prefix(while: { $0 != "|" })) }
+        HIDListener.shared.watch(detecting ? Set(senders.values) : active ? Set(direct) : [])
+        HIDServices.shared.applyPointer(active ? config.general.pointer : nil)
+    }
+
+    private func changed(from old: Config) {
+        guard !preview else { return }
+        config.save()
+        applyEngine()
+        let a = config.app, b = old.app
+        if a.theme != b.theme { applyTheme() }
+        if a.presence != b.presence || a.colorIcon != b.colorIcon || a.batteryInMenuBar != b.batteryInMenuBar || a.language != b.language { Presence.shared.apply() }
+        if a.language != b.language { L.force(a.language); NSApp.mainMenu = AppDelegate.shared?.mainMenu() }
+        if serviceInstalled && (a.keepAlive != b.keepAlive || a.startHidden != b.startHidden) { ServiceAgent.install(keepAlive: a.keepAlive, hidden: a.startHidden) }
+        if a.logiWhen != b.logiWhen { reconcileLogi() }
+    }
+
+    func applyTheme() { Socle.apply(config.app.theme == .dark ? .dark : config.app.theme == .sand ? .light : .system) }
+
+    func setService(_ on: Bool) {
+        guard !preview else { return }
+        if on { ServiceAgent.install(keepAlive: config.app.keepAlive, hidden: config.app.startHidden) } else { ServiceAgent.uninstall() }
+        serviceInstalled = ServiceAgent.isInstalled
+    }
+
+    // MARK: Logi Options+
+
+    func refreshLogi() {
+        if preview { logi = LogiBlocker.state(); return }
+        guard !logiBusy else { return }
+        DispatchQueue.global(qos: .utility).async {
+            let s = LogiBlocker.state()
+            DispatchQueue.main.async { if Model.shared.logi != s { Model.shared.logi = s } }
+        }
+    }
+    private func logiWork(_ work: @escaping @Sendable () -> Void) {
+        guard !preview, !logiBusy else { return }
+        logiBusy = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            work()
+            let s = LogiBlocker.state()
+            DispatchQueue.main.async { Model.shared.logi = s; Model.shared.logiBusy = false }
+        }
+    }
+    func blockLogi() { logiWork { LogiBlocker.block() } }
+    func unblockLogi() {
+        // Rétablir à la main suspend le blocage automatique, sinon il reprendrait aussitôt.
+        config.app.logiWhen = .manual
+        logiWork { LogiBlocker.unblock() }
+    }
+    private func reconcileLogi() {
+        guard config.app.setupDone, !logiBusy else { return }
+        let connected = mice.contains { $0.connected && $0.isLogitech }
+        guard let block = LogiBlocker.decision(when: config.app.logiWhen, logiMouseConnected: connected, running: logi.running, blockedByUs: logi.blockedByUs) else { return }
+        logiWork { block ? LogiBlocker.block() : LogiBlocker.unblock() }
+    }
+
+    func shutdown() {
+        guard !preview else { return }
+        EventTap.shared.stop()
+        HIDServices.shared.applyPointer(nil)
+        if LogiBlocker.state().blockedByUs { LogiBlocker.unblock() }
+    }
+
+    // MARK: Test en direct, détection et commandes
+
+    func record(_ e: LiveEvent) {
+        let line: LogLine
+        switch e {
+        case let .control(s, a):
+            line = LogLine(source: signalName(s), result: a.kind == .original ? L.t("act.original") : actionName(a))
+        case let .scroll(v, h, pixels):
+            let value = v != 0 ? v : h
+            line = LogLine(source: L.t(v != 0 ? (value > 0 ? "log.wheelUp" : "log.wheelDown") : "log.wheelSide"),
+                           result: L.t(pixels ? "log.pixels" : (v != 0 ? "log.lines" : "log.columns"), abs(value)))
+        case let .zoom(d): line = LogLine(source: L.t("log.wheelZoom"), result: L.t(d > 0 ? "log.zoomIn" : "log.zoomOut"))
+        }
+        log.insert(line, at: 0); if log.count > 7 { log.removeLast() }
+    }
+
+    /// Commandes de la souris affichée : celles qu'on a détectées, sinon les boutons habituels.
+    var deviceKey: String { current?.identifier ?? "" }
+    var learned: Bool { !(config.devices[deviceKey] ?? []).isEmpty }
+    var controls: [Signal] { learned ? config.devices[deviceKey]! : Signal.defaults }
+
+    /// Commande ouverte dans l'éditeur : celle choisie, ou la première de la liste si elle n'en fait pas partie.
+    var edited: Signal { controls.contains(selected) ? selected : controls.first ?? selected }
+    func action(_ s: Signal) -> ButtonAction { profile.action(s.actionKey(deviceKey)) }
+    func setAction(_ s: Signal, _ a: ButtonAction) { profile.set(s.actionKey(deviceKey), a) }
+
+    func learn(_ signal: Signal, from device: String) {
+        guard detecting, !device.isEmpty else { return }
+        if let mouse = mice.first(where: { $0.identifier == device }) { selection = mouse.name }
+        var list = config.devices[device] ?? []
+        if !list.contains(signal) { list.append(signal); config.devices[device] = list; detected += 1 }
+        selected = signal; tab = .buttons
+    }
+
+    /// Commande lue directement sur la souris (macOS n'en fait rien).
+    func direct(_ signal: Signal, from device: String) {
+        if detecting { learn(signal, from: device); return }
+        guard active, trusted else { return }
+        let a = profile.action(signal.actionKey(device))
+        record(.control(signal, a))
+        Actions.run(a, at: CGEvent(source: nil)?.location ?? .zero)
+    }
+
+    func forget(_ signal: Signal) {
+        profile.set(signal.actionKey(deviceKey), ButtonAction())
+        config.devices[deviceKey]?.removeAll { $0 == signal }
+        selected = controls.first ?? .button(2)
+    }
+
+    func setDetecting(_ on: Bool) {
+        guard on != detecting else { return }
+        detecting = on; detected = 0
+        EventTap.shared.setCapturing(on)
+        applyEngine()
+    }
+
+    func importConfig(from url: URL) -> Bool {
+        guard let d = try? Data(contentsOf: url), var c = Config.decode(d) else { return false }
+        // L'import ne déclenche ni blocage ni installation : les choix propres à ce Mac restent.
+        c.app.setupDone = config.app.setupDone; c.app.logiWhen = config.app.logiWhen
+        config = c
+        return true
+    }
+}
