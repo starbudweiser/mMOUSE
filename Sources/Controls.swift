@@ -15,6 +15,9 @@ struct Signal: Codable, Hashable {
     var code: Int
     var modifiers: UInt64 = 0
 
+    /// Identité de la commande sur sa souris (clé des emplacements et des noms).
+    var id: String { "\(kind.rawValue):\(code):\(modifiers)" }
+
     static let modifierMask: UInt64 = CGEventFlags([.maskCommand, .maskControl, .maskAlternate, .maskShift]).rawValue
     static func button(_ n: Int) -> Signal { Signal(kind: .button, code: n) }
     static func key(_ code: Int, _ flags: CGEventFlags) -> Signal { Signal(kind: .key, code: code, modifiers: flags.rawValue & modifierMask) }

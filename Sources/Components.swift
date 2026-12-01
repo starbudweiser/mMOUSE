@@ -249,45 +249,6 @@ struct KeyValue: View {
     }
 }
 
-/// Souris vue de dessus (repère 280 × 250 des maquettes), boutons numérotés.
-struct MouseMap: View {
-    var highlighted = 0
-    var markers = true                     // faux quand la liste vient de la détection : les repères ne correspondraient plus
-    var body: some View {
-        Canvas { ctx, size in
-            let k = min(size.width / 280, size.height / 250)
-            ctx.translateBy(x: (size.width - 280 * k) / 2, y: (size.height - 250 * k) / 2)
-            ctx.scaleBy(x: k, y: k)
-            var body = Path()
-            body.move(to: CGPoint(x: 140, y: 12))
-            body.addCurve(to: CGPoint(x: 206, y: 92), control1: CGPoint(x: 182, y: 12), control2: CGPoint(x: 206, y: 42))
-            body.addLine(to: CGPoint(x: 206, y: 150))
-            body.addCurve(to: CGPoint(x: 140, y: 238), control1: CGPoint(x: 206, y: 202), control2: CGPoint(x: 180, y: 238))
-            body.addCurve(to: CGPoint(x: 74, y: 150), control1: CGPoint(x: 100, y: 238), control2: CGPoint(x: 74, y: 202))
-            body.addLine(to: CGPoint(x: 74, y: 92))
-            body.addCurve(to: CGPoint(x: 140, y: 12), control1: CGPoint(x: 74, y: 42), control2: CGPoint(x: 98, y: 12))
-            ctx.fill(body, with: .color(C.control)); ctx.stroke(body, with: .color(C.border), lineWidth: 1.5)
-            var lines = Path(), leaders = Path()
-            lines.move(to: CGPoint(x: 140, y: 14)); lines.addLine(to: CGPoint(x: 140, y: 112))
-            lines.move(to: CGPoint(x: 76, y: 112)); lines.addQuadCurve(to: CGPoint(x: 204, y: 112), control: CGPoint(x: 140, y: 126))
-            for (a, b) in [((104, 56), (38, 56)), ((176, 56), (242, 56)), ((68, 141), (38, 141)), ((68, 179), (38, 179)), ((120, 215), (38, 215))] {
-                leaders.move(to: CGPoint(x: a.0, y: a.1)); leaders.addLine(to: CGPoint(x: b.0, y: b.1))
-            }
-            leaders.move(to: CGPoint(x: 150, y: 66)); leaders.addLine(to: CGPoint(x: 242, y: 66)); leaders.addLine(to: CGPoint(x: 242, y: 106))
-            ctx.stroke(lines, with: .color(C.textMuted), lineWidth: 1)
-            if markers { ctx.stroke(leaders, with: .color(C.textMuted), lineWidth: 1) }
-            func part(_ r: CGRect, _ radius: CGFloat, _ hot: Bool) { ctx.fill(Path(roundedRect: r, cornerRadius: radius), with: .color(hot ? C.accentFill : C.surfaceSelected)) }
-            part(CGRect(x: 130, y: 42, width: 20, height: 46), 10, highlighted == 3)
-            part(CGRect(x: 68, y: 126, width: 13, height: 30), 6, highlighted == 5)
-            part(CGRect(x: 68, y: 164, width: 13, height: 30), 6, highlighted == 4)
-            for (x, y, n) in [(30, 56, 1), (250, 56, 2), (242, 114, 3), (30, 179, 4), (30, 141, 5), (30, 215, 6)] where markers {
-                ctx.fill(Path(ellipseIn: CGRect(x: x - 10, y: y - 10, width: 20, height: 20)), with: .color(Brand.number))
-                ctx.draw(Text("\(n)").font(.system(size: 11, weight: .bold)).foregroundColor(.white), at: CGPoint(x: x, y: y))
-            }
-        }
-    }
-}
-
 struct Number: View {
     let n: Int
     var body: some View { Text("\(n)").font(ui(11, .bold)).foregroundStyle(.white).frame(width: 20, height: 20).background(Brand.number, in: Circle()) }

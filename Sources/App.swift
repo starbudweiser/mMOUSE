@@ -25,7 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func applicationDidFinishLaunching(_ n: Notification) {
         Self.shared = self
         let me = Bundle.main.bundleIdentifier ?? ""
-        if NSRunningApplication.runningApplications(withBundleIdentifier: me).contains(where: { $0.processIdentifier != getpid() }) {
+        if NSRunningApplication.runningApplications(withBundleIdentifier: me).contains(where: { $0.processIdentifier != getpid() && !$0.isTerminated }) {
             if !Self.isService { DistributedNotificationCenter.default().postNotificationName(Self.showNote, object: me, userInfo: nil, deliverImmediately: true); Thread.sleep(forTimeInterval: 0.3) }
             exit(0)
         }
@@ -100,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func windowDidBecomeKey(_ n: Notification) { placeButtons() }
     func windowDidResignKey(_ n: Notification) { placeButtons(); Model.shared.recording = false; Model.shared.setDetecting(false) }
     func windowDidExitFullScreen(_ n: Notification) { placeButtons() }
+    func windowDidChangeOcclusionState(_ n: Notification) { Model.shared.windowShown = window?.occlusionState.contains(.visible) == true }
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if Model.shared.config.app.closeToTray { sender.orderOut(nil) } else { NSApp.terminate(nil) }
         return false

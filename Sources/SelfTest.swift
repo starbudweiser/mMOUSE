@@ -76,6 +76,23 @@ enum SelfTest {
             check(e.getIntegerValueField(.scrollWheelEventDeltaAxis2) == -2, "inversion : autre axe intact")
         } else { check(false, "création d'un événement") }
 
+        // Dessins : tous chargés, tracés lisibles, noms de repères traduits, signaux connus rattachés à un repère.
+        check(Drawings.all.count >= 12 && Drawings.find("right") != nil, "dessins chargés")
+        check(Drawings.all.allSatisfy { d in (d.top + d.side + d.spots.flatMap(\.part)).allSatisfy { !SVGPath.path($0).isEmpty } }, "tracés lisibles")
+        check(Drawings.all.allSatisfy { d in d.spots.allSatisfy { L.table[$0.label] != nil } && (d.model || L.table[d.name] != nil) }, "noms des repères")
+        check(Drawings.all.allSatisfy { d in d.signals.values.allSatisfy { d.spot($0) != nil } }, "signaux rattachés")
+        check(SVGPath.parse("M10 10h5v5q-2 2 -5 0Z").boundingRect.maxX == 15 && SVGPath.parse("M0 0 10 0 10 10").boundingRect.height == 10, "tracé relatif et répété")
+        check(Drawings.match("Acme MX Master 3").id == "thumbrest" && Drawings.match("Wireless Mouse").id == "right", "forme d'après le nom")
+        if let d = Drawings.find("right") {
+            let b = Signal.button(3), k = Signal.key(124, .maskControl)
+            check(Model.place(b, in: d, layout: DeviceLayout())?.spot == "bwd" && Model.place(k, in: d, layout: DeviceLayout()) == nil, "place automatique")
+            let moved = DeviceLayout(places: [k.id: Place(spot: "bwd", v: "side", x: 0, y: 0), b.id: Place()])
+            check(Model.place(k, in: d, layout: moved)?.spot == "bwd" && Model.place(b, in: d, layout: moved) == nil, "place choisie")
+            var cl = Config(); cl.layout = ["1111:0001": moved]
+            check(Config.decode(cl.encoded()) == cl, "emplacements enregistrés")
+            check(Model.freePoint("top", CGPoint(x: 300, y: 100)).x == 214 && Model.freePoint("side", CGPoint(x: 120, y: 0)).y == 80, "point libre près de la souris")
+        } else { check(false, "gabarit droitier") }
+
         let problems = L.problems()
         check(problems.isEmpty, "langues : \(problems.joined(separator: ", "))")
 

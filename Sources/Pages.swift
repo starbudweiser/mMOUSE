@@ -82,13 +82,9 @@ struct OverviewPage: View {
         columns {
             Card(title: L.t("tab.1"), more: m.detecting ? L.t("detect.done", m.detected) : L.t("detect.start"), moreAction: { m.setDetecting(!m.detecting) }, grow: true) {
                 if m.detecting { DetectionNote(m: m) }
-                MouseMap(markers: !m.learned).frame(maxHeight: .infinity)
-                if m.learned {
-                    ScrollView { rows }.frame(height: min(238, CGFloat(m.controls.count + 1) * 34))
-                } else {
-                    rows
-                    Hint(L.t("detect.invite"))
-                }
+                MouseDrawing(m: m, compact: true).frame(height: 180)
+                ScrollView { rows }.frame(maxHeight: .infinity)
+                if !m.learned { Hint(L.t("detect.invite")) }
             }
         } _: {
             Card(title: L.t("tab.2")) { ScrollBasics(m: m, axis: \.scroll.vertical)
@@ -107,14 +103,12 @@ struct OverviewPage: View {
     }
     private var rows: some View {
         VStack(spacing: 0) {
-            row(1, L.t("button.left")) { Pick(value: L.t("act.primary"), items: [], width: 150).pending().help(L.t("button.leftNote")) }
+            row(1, L.t("button.left")) { Pick(value: L.t("act.primary"), items: [], width: 140).pending().help(L.t("button.leftNote")) }
             ForEach(Array(m.controls.enumerated()), id: \.element) { i, s in
                 Divider().overlay(C.border)
-                row(i + 2, signalName(s)) { Pick(value: actionName(m.action(s)), items: m.actionItems(s), width: 150) }
-            }
-            if !m.learned {
-                Divider().overlay(C.border)
-                row(6, L.t("button.holdDrag")) { Soon(lot: 2) }
+                row(i + 2, m.label(s)) { Pick(value: actionName(m.action(s)), items: m.actionItems(s), width: 140) }
+                    .background(s == (m.pressed ?? m.edited) ? C.surfaceSelected : .clear)
+                    .contentShape(Rectangle()).onTapGesture { m.selected = s }
             }
         }
     }
@@ -160,7 +154,17 @@ struct ButtonsPage: View {
     @ObservedObject var m: Model
     var body: some View {
         VStack(spacing: 12) {
-            Card { MouseMap(highlighted: m.edited.kind == .button ? m.edited.code + 1 : 0, markers: !m.learned).frame(height: 200).frame(maxWidth: .infinity) }
+            Card {
+                HStack(spacing: 8) {
+                    Text(L.t("draw.title")).font(ui(14, .bold)).foregroundStyle(C.textStrong).fixedSize()
+                    Text(L.t("draw.shape")).font(ui(12)).foregroundStyle(C.textMuted).padding(.leading, 6).fixedSize()
+                    Pick(value: m.drawing.title, items: shapes, width: 150)
+                    Spacer(minLength: 6)
+                    Text(L.t(m.controls.contains(where: m.isNew) ? "draw.place" : "draw.press")).font(ui(12, .medium)).foregroundStyle(C.textMuted)
+                        .lineLimit(2).multilineTextAlignment(.trailing)
+                }
+                MouseDrawing(m: m).frame(height: 210).padding(.horizontal, -13)
+            }
             Card(title: L.t("buttons.table"), more: m.detecting ? L.t("detect.done", m.detected) : L.t("detect.start"), moreAction: { m.setDetecting(!m.detecting) }, grow: true) {
                 if m.detecting { DetectionNote(m: m) }
                 ScrollView {
@@ -169,7 +173,7 @@ struct ButtonsPage: View {
                         line(L.t("button.left"), L.t("act.primary"), "—", "—", number: 1)
                         ForEach(Array(m.controls.enumerated()), id: \.element) { i, s in
                             Button { m.selected = s; m.recording = false } label: {
-                                line(signalName(s), actionName(m.action(s)), "—", "—", number: i + 2, selected: s == m.edited)
+                                line(m.label(s), actionName(m.action(s)), "—", "—", number: i + 2, selected: s == (m.pressed ?? m.edited), new: m.isNew(s))
                             }.buttonStyle(.plain)
                         }
                     }
@@ -178,17 +182,25 @@ struct ButtonsPage: View {
             }
         }
     }
-    private func line(_ a: String, _ b: String, _ c: String, _ d: String, header: Bool = false, number: Int? = nil, selected: Bool = false) -> some View {
+    private var shapes: [(String, () -> Void)] {
+        [(L.t("draw.auto", m.automaticDrawing.title), { m.setShape(nil) })] + Drawings.all.map { d in (d.title, { m.setShape(d.id) }) }
+    }
+    private func line(_ a: String, _ b: String, _ c: String, _ d: String, header: Bool = false, number: Int? = nil, selected: Bool = false, new: Bool = false) -> some View {
         GeometryReader { g in
             HStack(spacing: 0) {
-                HStack(spacing: 8) { if let number { Number(n: number) }; Text(a).lineLimit(1).help(a) }.cell(g.size.width * 0.38)
+                HStack(spacing: 8) {
+                    if let number { Number(n: number) }
+                    Text(a).lineLimit(1).help(a)
+                    if new { Text(L.t("draw.new")).font(ui(10, .bold)).foregroundStyle(C.warningSoft).padding(.horizontal, 5).padding(.vertical, 1)
+                        .background(C.warningBg, in: RoundedRectangle(cornerRadius: 4)).fixedSize() }
+                }.cell(g.size.width * 0.38)
                 Text(b).lineLimit(1).help(b).cell(g.size.width * 0.28)
                 Text(c).foregroundStyle(C.textMuted).cell(g.size.width * 0.17)
                 Text(d).foregroundStyle(C.textMuted).cell(g.size.width * 0.17)
             }.frame(height: g.size.height)
         }
         .font(header ? ui(11, .semibold) : ui(13)).foregroundStyle(header ? C.textMuted : C.text)
-        .frame(height: header ? 22 : 33).background(selected ? C.surfaceSelected : .clear)
+        .frame(height: header ? 22 : 29).background(selected ? C.surfaceSelected : .clear)
         .overlay(alignment: .top) { if !header { Rectangle().fill(C.border).frame(height: 1) } }.contentShape(Rectangle())
     }
 }
@@ -203,9 +215,21 @@ struct ButtonEditor: View {
          Group(title: "group.media", kinds: [.playPause, .nextTrack, .previousTrack, .volumeUp, .volumeDown, .mute]),
          Group(title: "group.brightness", kinds: [.brightnessUp, .brightnessDown]), Group(title: "group.mouse", kinds: [.leftClick, .rightClick, .middleClick])]
     }
+    private func spotName(_ s: Signal) -> String {
+        guard let p = m.place(s) else { return L.t("editor.unplaced") }
+        return m.drawing.spot(p.spot)?.title ?? L.t("editor.free")
+    }
+    private func spotItems(_ s: Signal) -> [(String, () -> Void)] {
+        [(L.t("editor.unplaced"), { m.unplace(s) })] + m.drawing.spots.filter { $0.id != "lc" }.map { spot in (spot.title, { m.setSpot(s, spot.id) }) }
+    }
     var body: some View {
         let b = m.edited, a = m.action(b)
-        Card(title: signalName(b), grow: true) {
+        Card(title: m.label(b), grow: true) {
+            Hint(L.t("editor.sends", b.kind == .button ? L.t("button.other", b.code + 1) : b.kind == .key ? KeyName.modifiers(b.modifiers) + KeyName.key(b.code) : signalName(b)))
+            Text(L.t("editor.name")).font(ui(12)).foregroundStyle(C.textMuted)
+            TextField("", text: Binding(get: { m.layout.names?[b.id] ?? "" }, set: { m.setName(b, $0) }), prompt: Text(m.proposedLabel(b)).foregroundColor(C.text))
+                .textFieldStyle(.plain).font(ui(13)).padding(.horizontal, 10).frame(minHeight: 30).background(C.bgSunken)
+            HStack(spacing: 6) { Text(L.t("editor.spot")).font(ui(13)).fixedSize(); Spacer(minLength: 0); Pick(value: spotName(b), items: spotItems(b), width: 136) }
             Seg(items: [L.t("trigger.short"), L.t("trigger.long"), L.t("trigger.double"), L.t("trigger.hold")], selected: 0, full: true, disabled: [1, 2, 3], padding: 8)
             ScrollView {
                 VStack(alignment: .leading, spacing: 9) {

@@ -40,6 +40,21 @@ struct ButtonAction: Codable, Equatable {
     var label: String? = nil
 }
 
+/// Place d'une commande sur le dessin : repère connu ou point libre ; vue vide : retirée du dessin à la main.
+struct Place: Codable, Equatable {
+    var spot: String? = nil
+    var v = ""
+    var x = 0.0
+    var y = 0.0
+}
+
+/// Ce qu'on a réglé sur le dessin d'une souris : forme, emplacements et noms.
+struct DeviceLayout: Codable, Equatable {
+    var shape: String? = nil
+    var places: [String: Place]? = nil
+    var names: [String: String]? = nil
+}
+
 struct Profile: Codable, Equatable {
     var scroll = ScrollSettings()
     var pointer = PointerSettings()
@@ -74,6 +89,7 @@ struct Config: Codable, Equatable {
     var version = 1
     var general = Profile()
     var devices: [String: [Signal]] = [:]              // commandes détectées, souris par souris (« VVVV:PPPP »)
+    var layout: [String: DeviceLayout] = [:]
     var app = AppSettings()
 
     static var folder: URL {

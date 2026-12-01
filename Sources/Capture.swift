@@ -18,6 +18,8 @@ enum Capture {
         c.general.pointer = PointerSettings(custom: true, disableAcceleration: true, speed: 1.4, sensitivity: 1600)
         c.general.buttons = ["2": ButtonAction(kind: .missionControl), "3": ButtonAction(kind: .back), "4": ButtonAction(kind: .forward)]
         m.config = c
+        // `MMOUSE_SAVED=1` : réglages lus dans `MMOUSE_DATA` (une copie), pour vérifier l'écran avec ses propres souris.
+        if ProcessInfo.processInfo.environment["MMOUSE_SAVED"] != nil { m.config = Config.load(); m.config.app.setupDone = true; m.config.app.theme = c.app.theme }
         if let forced = ProcessInfo.processInfo.environment["MMOUSE_LANG"] { L.force(forced) }
         Socle.brand(Brand.name, color: Brand.pink)
         m.applyTheme()
@@ -37,6 +39,7 @@ enum Capture {
             m.config.general.buttons = ["2": ButtonAction(kind: .missionControl), back.actionKey("1234:0001"): ButtonAction(kind: .back),
                                         forward.actionKey("1234:0001"): ButtonAction(kind: .forward)]
         }
+        if let name = ProcessInfo.processInfo.environment["MMOUSE_SELECT"] { m.selection = m.mice.first { $0.name.contains(name) }?.name ?? m.selection }
         switch screen {
         case "buttons": m.tab = .buttons
         case "scroll": m.tab = .scroll
@@ -56,11 +59,30 @@ enum Capture {
         if screen != "about" { WindowChrome.placeButtons(window) }
         RunLoop.current.run(until: Date().addingTimeInterval(1.2))
         if screen != "about" { WindowChrome.placeButtons(window) }
+        // `MMOUSE_CLICKS="x,y;x,y>x2,y2"` : clics et glissements dans la fenêtre hors écran (repère de l'image), avant la capture.
+        for gesture in (ProcessInfo.processInfo.environment["MMOUSE_CLICKS"] ?? "").split(separator: ";") { send(gesture.split(separator: ">"), to: window) }
         guard let frame = window.contentView?.superview, let rep = frame.bitmapImageRepForCachingDisplay(in: frame.bounds) else { return 1 }
         frame.cacheDisplay(in: frame.bounds, to: rep)
         guard let png = rep.representation(using: .png, properties: [:]) else { return 1 }
         do { try png.write(to: URL(fileURLWithPath: path)) } catch { return 1 }
         print("capture : \(path) \(Int(window.frame.width))×\(Int(window.frame.height))")
         return 0
+    }
+
+    private static func send(_ points: [Substring], to window: NSWindow) {
+        let p = points.compactMap { part -> NSPoint? in
+            let v = part.split(separator: ",").compactMap { Double($0) }
+            return v.count == 2 ? NSPoint(x: v[0], y: window.frame.height - v[1]) : nil
+        }
+        guard let first = p.first, let last = p.last else { return }
+        func event(_ type: NSEvent.EventType, _ at: NSPoint) {
+            if let e = NSEvent.mouseEvent(with: type, location: at, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                          windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: type == .leftMouseUp ? 0 : 1) { window.sendEvent(e) }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.15))
+        }
+        event(.leftMouseDown, first)
+        if p.count > 1 { for step in 1...4 { let t = Double(step) / 4; event(.leftMouseDragged, NSPoint(x: first.x + (last.x - first.x) * t, y: first.y + (last.y - first.y) * t)) } }
+        event(.leftMouseUp, last)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.4))
     }
 }

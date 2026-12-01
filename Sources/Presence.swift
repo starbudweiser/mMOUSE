@@ -12,7 +12,9 @@ final class Presence: NSObject {
         let a = m.config.app
         let dock = a.presence == .dock || a.presence == .both
         let bar = a.presence == .menubar || a.presence == .both
-        let policy: NSApplication.ActivationPolicy = dock && !AppDelegate.isQuiet ? .regular : .accessory
+        // `--pilot` : essais pilotés en arrière-plan, l'appli doit être visible comme application ordinaire.
+        let pilot = CommandLine.arguments.contains("--pilot")
+        let policy: NSApplication.ActivationPolicy = pilot || (dock && !AppDelegate.isQuiet) ? .regular : .accessory
         if NSApp.activationPolicy() != policy { NSApp.setActivationPolicy(policy) }
         if !bar { if let i = item { NSStatusBar.system.removeStatusItem(i); item = nil }; return }
         if item == nil { item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength) }

@@ -16,12 +16,15 @@ final class Model: ObservableObject {
 
     @Published var config = Config() { didSet { if oldValue != config { changed(from: oldValue) } } }
     @Published var suspended = false { didSet { applyEngine() } }
+    @Published var pressed: Signal?                    // commande actionnée à l'instant : son repère s'allume
+    var windowShown = false { didSet { if oldValue != windowShown { applyEngine() } } }
+    private var pressTask: Task<Void, Never>?
     @Published var trusted = false
     @Published var inputMonitoring = false
     @Published var mice: [Mouse] = []
     @Published var selection = ""
-    @Published var tab = Tab.overview
-    @Published var showSettings = false
+    @Published var tab = Tab.overview { didSet { if oldValue != tab { applyEngine() } } }
+    @Published var showSettings = false { didSet { if oldValue != showSettings { applyEngine() } } }
     @Published var logi = LogiBlocker.State()
     @Published var logiBusy = false
     @Published var prompt = LogiPrompt.none
@@ -93,6 +96,8 @@ final class Model: ObservableObject {
     func applyEngine() {
         guard !preview else { return }
         EventTap.shared.update(config.general, devices: senders)
+        // Dessin à l'écran : les touches envoyées par la souris sont lues pour allumer leur repère.
+        EventTap.shared.setWatching(windowShown && !showSettings && (tab == .overview || tab == .buttons))
         if (active || detecting) && trusted { EventTap.shared.start() } else { EventTap.shared.stop() }
         // Lecture directe des souris : pendant une détection, ou si une de leurs commandes ignorées par macOS est réaffectée.
         let direct = config.general.buttons.keys.filter { $0.contains("|consumer:") }.map { String($0.prefix(while: { $0 != "|" })) }
@@ -164,8 +169,10 @@ final class Model: ObservableObject {
     func record(_ e: LiveEvent) {
         let line: LogLine
         switch e {
+        case let .seen(s): lightUp(s); return
         case let .control(s, a):
-            line = LogLine(source: signalName(s), result: a.kind == .original ? L.t("act.original") : actionName(a))
+            lightUp(s)
+            line = LogLine(source: label(s), result: a.kind == .original ? L.t("act.original") : actionName(a))
         case let .scroll(v, h, pixels):
             let value = v != 0 ? v : h
             line = LogLine(source: L.t(v != 0 ? (value > 0 ? "log.wheelUp" : "log.wheelDown") : "log.wheelSide"),
@@ -204,8 +211,81 @@ final class Model: ObservableObject {
 
     func forget(_ signal: Signal) {
         profile.set(signal.actionKey(deviceKey), ButtonAction())
+        editLayout { $0.places?[signal.id] = nil; $0.names?[signal.id] = nil }
         config.devices[deviceKey]?.removeAll { $0 == signal }
         selected = controls.first ?? .button(2)
+    }
+
+    // MARK: Dessin, emplacements et noms
+
+    var layout: DeviceLayout { config.layout[deviceKey] ?? DeviceLayout() }
+    private func editLayout(_ change: (inout DeviceLayout) -> Void) {
+        guard !deviceKey.isEmpty else { return }
+        var l = layout; change(&l)
+        if l.places?.isEmpty == true { l.places = nil }
+        if l.names?.isEmpty == true { l.names = nil }
+        config.layout[deviceKey] = l == DeviceLayout() ? nil : l
+    }
+    var automaticDrawing: Drawing { Drawings.match(current?.name ?? "") }
+    var drawing: Drawing { Drawings.find(layout.shape) ?? automaticDrawing }
+    func setShape(_ id: String?) { editLayout { $0.shape = id } }
+
+    /// Place choisie à la main, sinon celle que le dessin connaît pour ce signal.
+    nonisolated static func place(_ s: Signal, in d: Drawing, layout: DeviceLayout) -> Place? {
+        if let p = layout.places?[s.id] {
+            if p.v.isEmpty { return nil }
+            guard let id = p.spot else { return p }
+            return d.spot(id).map { Place(spot: $0.id, v: $0.v, x: $0.x, y: $0.y) }     // le repère suit la forme choisie
+        }
+        guard let id = d.signals[s.id] ?? (s.kind == .button ? Drawings.standard[s.code] : nil), let spot = d.spot(id),
+              layout.places?.values.contains(where: { $0.spot == id }) != true else { return nil }
+        return Place(spot: spot.id, v: spot.v, x: spot.x, y: spot.y)
+    }
+    func place(_ s: Signal) -> Place? { Self.place(s, in: drawing, layout: layout) }
+
+    /// Pose une commande à un endroit du dessin : sur le repère libre le plus proche, sinon à l'endroit même.
+    func put(_ s: Signal, view: String, at p: CGPoint) {
+        let taken = Set(controls.filter { $0 != s }.compactMap { place($0)?.spot })
+        func distance(_ spot: Drawing.Spot) -> Double { hypot(spot.x - p.x, spot.y - p.y) }
+        let near = drawing.spots.filter { $0.v == view && $0.id != "lc" && !taken.contains($0.id) && distance($0) < 11 }.min { distance($0) < distance($1) }
+        let free = Self.freePoint(view, p)
+        let new = near.map { Place(spot: $0.id, v: view, x: $0.x, y: $0.y) } ?? Place(v: view, x: free.x.rounded(), y: free.y.rounded())
+        editLayout { var all = $0.places ?? [:]; all[s.id] = new; $0.places = all }
+    }
+    /// Un point libre reste près de la souris, hors des colonnes de numéros.
+    nonisolated static func freePoint(_ view: String, _ p: CGPoint) -> CGPoint {
+        view == "top" ? CGPoint(x: min(max(p.x, 108), 214), y: min(max(p.y, 14), 190)) : CGPoint(x: min(max(p.x, 62), 262), y: min(max(p.y, 80), 160))
+    }
+    /// Emplacement choisi dans la liste ; la commande qui l'occupait redevient « à placer ».
+    func setSpot(_ s: Signal, _ id: String) {
+        guard let spot = drawing.spot(id) else { return }
+        let others = controls.filter { $0 != s && place($0)?.spot == id }
+        editLayout { l in
+            var all = l.places ?? [:]
+            for o in others { all[o.id] = Place() }
+            all[s.id] = Place(spot: id, v: spot.v, x: spot.x, y: spot.y); l.places = all
+        }
+    }
+    func unplace(_ s: Signal) { editLayout { var all = $0.places ?? [:]; all[s.id] = Place(); $0.places = all } }
+
+    /// Nom proposé d'après la place : celui du repère, « Bouton n » ailleurs, ce que la souris envoie tant qu'elle n'est pas placée.
+    func proposedLabel(_ s: Signal) -> String {
+        guard let p = place(s) else { return signalName(s) }
+        return drawing.spot(p.spot)?.title ?? L.t("spot.free", (controls.firstIndex(of: s) ?? 0) + 2)
+    }
+    func label(_ s: Signal) -> String { layout.names?[s.id] ?? proposedLabel(s) }
+    func setName(_ s: Signal, _ name: String) { editLayout { var n = $0.names ?? [:]; n[s.id] = name.isEmpty ? nil : name; $0.names = n } }
+    func isNew(_ s: Signal) -> Bool { learned && place(s) == nil }
+
+    func lightUp(_ s: Signal) {
+        guard controls.contains(s) else { return }
+        pressed = s
+        if isNew(s) { selected = s }
+        pressTask?.cancel()
+        pressTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 900_000_000)
+            if !Task.isCancelled { self?.pressed = nil }
+        }
     }
 
     func setDetecting(_ on: Bool) {

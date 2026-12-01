@@ -1,6 +1,6 @@
 // mMOUSE — interception (`CGEventTap`, sur un fil dédié) de la molette, des boutons et de ce que la souris envoie d'autre.
-// Les touches ne sont lues que pendant une détection ou si une touche envoyée par une souris est réaffectée, et seules
-// celles dont l'expéditeur est une souris sont examinées. Le clic gauche n'est jamais intercepté.
+// Les touches ne sont lues que pendant une détection, tant que le dessin de la souris est à l'écran, ou si une touche
+// envoyée par une souris est réaffectée ; seules celles dont l'expéditeur est une souris sont examinées. Le clic gauche n'est jamais intercepté.
 import AppKit
 import ApplicationServices
 
@@ -10,6 +10,7 @@ final class EventTap: @unchecked Sendable {
     private var profile = Profile()
     private var devices: [UInt64: String] = [:]         // expéditeur → identifiant de la souris
     private var capturing = false                       // détection : les signaux sont appris, pas exécutés
+    private var watching = false                        // dessin à l'écran : la commande actionnée s'y allume
     private var swallowed = Set<String>()               // appuis avalés, dont le relâchement doit l'être aussi
     private var lastPan = Date.distantPast
     private var port: CFMachPort?
@@ -23,7 +24,8 @@ final class EventTap: @unchecked Sendable {
     var running: Bool { lock.withLock { port != nil } }
     func update(_ p: Profile, devices d: [UInt64: String]) { lock.withLock { profile = p; devices = d } }
     func setCapturing(_ on: Bool) { lock.withLock { capturing = on } }
-    private var wantsKeys: Bool { lock.withLock { capturing || Signal.needsKeyboard(Array(profile.buttons.keys)) } }
+    func setWatching(_ on: Bool) { lock.withLock { watching = on } }
+    private var wantsKeys: Bool { lock.withLock { capturing || watching || Signal.needsKeyboard(Array(profile.buttons.keys)) } }
 
     static var trusted: Bool { AXIsProcessTrusted() }
     static func askTrust() {
@@ -165,6 +167,7 @@ final class EventTap: @unchecked Sendable {
                 return nil
             }
         }
+        if v == 0, h != 0, !capture, lock.withLock({ watching }), mouse(of: e) != nil { report(.seen(Signal(kind: .pan, code: h > 0 ? 1 : -1))) }
         let s = p.scroll
         if Engine.scrollIsNeutral(s) { report(.scroll(v, h, pixels: false)); return pass }
         let f = e.flags
@@ -207,6 +210,7 @@ final class EventTap: @unchecked Sendable {
 
 enum LiveEvent: Sendable {
     case control(Signal, ButtonAction)
+    case seen(Signal)
     case scroll(Int, Int, pixels: Bool)
     case zoom(Int)
 }
