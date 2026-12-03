@@ -111,6 +111,7 @@ final class Model: ObservableObject {
         applyEngine()
         let a = config.app, b = old.app
         if a.theme != b.theme { applyTheme() }
+        if a.legibleFont != b.legibleFont { Fonts.apply(a.legibleFont) }
         if a.presence != b.presence || a.colorIcon != b.colorIcon || a.batteryInMenuBar != b.batteryInMenuBar || a.language != b.language { Presence.shared.apply() }
         if a.language != b.language { L.force(a.language); NSApp.mainMenu = AppDelegate.shared?.mainMenu() }
         if serviceInstalled && (a.keepAlive != b.keepAlive || a.startHidden != b.startHidden) { ServiceAgent.install(keepAlive: a.keepAlive, hidden: a.startHidden) }

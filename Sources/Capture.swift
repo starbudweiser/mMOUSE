@@ -17,6 +17,8 @@ enum Capture {
         c.general.scroll.shift = .horizontal; c.general.scroll.command = .zoom
         c.general.pointer = PointerSettings(custom: true, disableAcceleration: true, speed: 1.4, sensitivity: 1600)
         c.general.buttons = ["2": ButtonAction(kind: .missionControl), "3": ButtonAction(kind: .back), "4": ButtonAction(kind: .forward)]
+        c.app.legibleFont = ProcessInfo.processInfo.environment["MMOUSE_LEGIBLE"] != nil
+        Fonts.apply(c.app.legibleFont)
         m.config = c
         // `MMOUSE_SAVED=1` : réglages lus dans `MMOUSE_DATA` (une copie), pour vérifier l'écran avec ses propres souris.
         if ProcessInfo.processInfo.environment["MMOUSE_SAVED"] != nil { m.config = Config.load(); m.config.app.setupDone = true; m.config.app.theme = c.app.theme }

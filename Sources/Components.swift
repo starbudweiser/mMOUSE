@@ -10,7 +10,9 @@ enum Brand {
 }
 typealias C = Socle.C
 
-func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
+func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+    Fonts.legible ? .custom(Fonts.family, fixedSize: size).weight(weight) : .system(size: size, weight: weight)
+}
 
 struct Card<Content: View>: View {
     var title: String? = nil

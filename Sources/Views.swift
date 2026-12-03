@@ -22,7 +22,7 @@ struct RootView: View {
         .font(ui(13)).foregroundStyle(C.text).background(C.bg)
         .overlay { if m.prompt == .block { BlockDialog(m: m) } }
         .ignoresSafeArea(.container, edges: .top)
-        .id(L.code)
+        .id("\(L.code)-\(m.config.app.legibleFont)")
     }
 }
 

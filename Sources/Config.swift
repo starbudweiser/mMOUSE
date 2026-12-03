@@ -82,6 +82,7 @@ struct AppSettings: Codable, Equatable {
     var logiWhen = LogiWhen.manual                     // jamais de blocage sans choix explicite
     var theme = ThemeChoice.dark
     var language = "auto"
+    var legibleFont = false                            // police Atkinson Hyperlegible Next au lieu de celle du système
     var autoUpdate = true
 }
 

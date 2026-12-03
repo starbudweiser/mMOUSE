@@ -35,7 +35,7 @@ enum About {
         let field = NSTextField(wrappingLabelWithString: text)
         let paragraph = NSMutableParagraphStyle(); paragraph.alignment = .center
         let color = secondary ? NSColor(Socle.C.textMuted) : (bold ? NSColor(Socle.C.textStrong) : NSColor(Socle.C.text))
-        let attr = NSMutableAttributedString(string: text, attributes: [.font: bold ? NSFont.boldSystemFont(ofSize: size) : NSFont.systemFont(ofSize: size), .paragraphStyle: paragraph, .foregroundColor: color])
+        let attr = NSMutableAttributedString(string: text, attributes: [.font: Fonts.ns(size, bold ? .bold : .regular), .paragraphStyle: paragraph, .foregroundColor: color])
         var search = text.startIndex..<text.endIndex
         while let r = text.range(of: Brand.name, range: search) {   // lettre minuscule colorée
             attr.addAttribute(.foregroundColor, value: NSColor(Brand.pink), range: NSRange(r.lowerBound ..< text.index(after: r.lowerBound), in: text))
@@ -56,7 +56,7 @@ enum About {
         let link = NSButton(title: "", target: opener, action: #selector(SupportOpener.go))
         link.isBordered = false
         link.attributedTitle = NSAttributedString(string: "♥ " + L.t("about.support"), attributes: [
-            .font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor(Socle.C.text), .underlineStyle: NSUnderlineStyle.single.rawValue])
+            .font: Fonts.ns(12, .medium), .foregroundColor: NSColor(Socle.C.text), .underlineStyle: NSUnderlineStyle.single.rawValue])
         let views: [NSView] = [icon, label(Brand.name, size: 17, bold: true),
                                label(L.t("about.version", info["CFBundleShortVersionString"] as? String ?? "?", info["CFBundleVersion"] as? String ?? "?"), secondary: true),
                                label(L.t("about.tagline")), label("Starbudweiser & Claude Code (Anthropic)", bold: true), label(L.t("about.license")),

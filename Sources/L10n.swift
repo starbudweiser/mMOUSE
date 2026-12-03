@@ -28,6 +28,7 @@ enum L {
 
     // [fr, en, es, it]
     static let table: [String: [String]] = [
+        "look.legible": ["Police très lisible", "Highly legible font", "Tipografía muy legible", "Carattere molto leggibile"],
         "draw.title": ["Votre souris", "Your mouse", "Su ratón", "Il tuo mouse"],
         "draw.shape": ["Forme", "Shape", "Forma", "Forma"],
         "draw.auto": ["Automatique (%@)", "Automatic (%@)", "Automática (%@)", "Automatica (%@)"],

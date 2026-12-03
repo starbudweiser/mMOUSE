@@ -109,6 +109,7 @@ struct SettingsView: View {
             let names = ["auto": L.t("look.langAuto"), "fr": "Français", "en": "English", "es": "Español", "it": "Italiano"]
             PickRow(label: L.t("look.language"), value: names[m.config.app.language] ?? "?",
                     items: ["auto", "fr", "en", "es", "it"].map { code in (names[code]!, { m.config.app.language = code }) })
+            toggle("look.legible", \.legibleFont)
         }
     }
 

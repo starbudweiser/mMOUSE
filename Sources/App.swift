@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         DistributedNotificationCenter.default().addObserver(forName: Self.showNote, object: me, queue: .main) { _ in MainActor.assumeIsolated { self.showMain() } }
         let model = Model.shared
         L.force(Config.load().app.language)
+        Fonts.apply(Config.load().app.legibleFont)
         Socle.brand(Brand.name, color: Brand.pink)
         model.start()
         model.applyTheme()
