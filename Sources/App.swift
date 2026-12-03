@@ -56,6 +56,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { e in
             MainActor.assumeIsolated {
                 let m = Model.shared
+                // Taille de l'interface : ⌥ ou ⌘ avec + − 0. Pendant la saisie d'un texte, ⌥ garde son usage.
+                if !m.recording, let step = Zoom.step(of: e), !(e.modifierFlags.contains(.option) && NSApp.keyWindow?.firstResponder is NSTextView) {
+                    m.zoom(step)
+                    return nil
+                }
                 guard m.recording else { return e }
                 let receive = m.onRecord
                 m.stopRecording()
@@ -75,16 +80,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func makeWindow() -> MainWindow {
         let size = NSSize(width: 1200, height: 760)
-        let w = MainWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        Model.shared.shownZoom = Zoom.fitting(Model.shared.config.app.zoom, in: Zoom.screenArea)
+        let zoom = CGFloat(Model.shared.shownZoom)
+        WindowChrome.scale = zoom
+        let shown = NSSize(width: size.width * zoom, height: size.height * zoom)
+        let w = MainWindow(contentRect: NSRect(origin: .zero, size: shown), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         w.title = Brand.name
         WindowChrome.apply(w)
         w.backgroundColor = NSColor(Socle.C.bg)
         w.isReleasedWhenClosed = false
-        let host = NSHostingController(rootView: RootView())
+        let host = NSHostingController(rootView: ZoomedRoot())
         host.sizingOptions = []
         w.contentViewController = host
-        w.setContentSize(size)
-        w.contentMinSize = size
+        w.setContentSize(shown)
+        w.contentMinSize = shown
         w.delegate = self
         return w
     }
@@ -96,6 +105,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         DispatchQueue.main.async { self.placeButtons() }
     }
     func hideToTray() { window?.orderOut(nil) }
+
+    /// Nouvelle taille d'interface : la fenêtre grandit ou rétrécit avec son contenu, coin haut gauche fixe.
+    func applyZoom() {
+        About.reset()
+        guard let w = window, let view = w.contentView else { return }
+        Model.shared.shownZoom = Zoom.fitting(Model.shared.config.app.zoom, in: w.screen?.visibleFrame.size ?? Zoom.screenArea)
+        let zoom = CGFloat(Model.shared.shownZoom), ratio = zoom / WindowChrome.scale
+        let smallest = NSSize(width: Zoom.base.width * zoom, height: Zoom.base.height * zoom)
+        var size = NSSize(width: max(smallest.width, view.frame.width * ratio), height: max(smallest.height, view.frame.height * ratio))
+        let area = w.screen?.visibleFrame
+        if let area { size.width = min(size.width, max(smallest.width, area.width)); size.height = min(size.height, max(smallest.height, area.height)) }
+        var corner = NSPoint(x: w.frame.minX, y: w.frame.maxY)
+        WindowChrome.scale = zoom
+        w.contentMinSize = smallest
+        w.setContentSize(size)
+        if let area {
+            corner.x = max(area.minX, min(corner.x, area.maxX - size.width))
+            corner.y = min(area.maxY, max(corner.y, area.minY + size.height))
+        }
+        w.setFrameTopLeftPoint(corner)
+        placeButtons()
+    }
 
     private func placeButtons() { if let w = window { WindowChrome.placeButtons(w) } }
     func windowDidResize(_ n: Notification) { placeButtons() }
@@ -128,11 +159,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let edit = submenu(L.t("menu.edit"))
         add(edit, L.t("menu.cut"), #selector(NSText.cut(_:)), "x"); add(edit, L.t("menu.copy"), #selector(NSText.copy(_:)), "c")
         add(edit, L.t("menu.paste"), #selector(NSText.paste(_:)), "v"); add(edit, L.t("menu.selectAll"), #selector(NSText.selectAll(_:)), "a")
+        let view = submenu(L.t("menu.view"))
+        for (key, title, action) in [("+", "menu.zoomIn", #selector(zoomIn)), ("-", "menu.zoomOut", #selector(zoomOut)), ("0", "menu.zoomReset", #selector(zoomReset))] {
+            add(view, L.t(title), action, key, self)
+            view.items.last?.keyEquivalentModifierMask = .option
+        }
         let win = submenu(L.t("menu.window"))
         add(win, L.t("menu.minimize"), #selector(NSWindow.performMiniaturize(_:)), "m")
         add(win, L.t("menu.close"), #selector(NSWindow.performClose(_:)), "w")
         return main
     }
+    @objc func zoomIn() { Model.shared.zoom(1) }
+    @objc func zoomOut() { Model.shared.zoom(-1) }
+    @objc func zoomReset() { Model.shared.zoom(0) }
     @objc func showAbout() { About.show() }
     @objc func showSettings() { Model.shared.showSettings = true; showMain() }
     @objc func checkUpdates() { UpdateEngine.shared.checkNow() }

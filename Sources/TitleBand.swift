@@ -17,6 +17,10 @@ enum WindowChrome {
     static let nameX: CGFloat = 104
     /// 28 px dans le bandeau de 52 : 12 px d'air au-dessus et au-dessous.
     static let buttonHeight: CGFloat = 28
+    /// Taille de l'interface choisie dans l'appli (1 : normale). Le bandeau est alors dessiné à cette échelle.
+    static var scale: CGFloat = 1
+    /// Hauteur du bandeau à l'écran.
+    private static var shownHeight: CGFloat { barHeight * scale }
 
     static func apply(_ window: NSWindow) {
         window.styleMask.insert(.fullSizeContentView)
@@ -34,7 +38,7 @@ enum WindowChrome {
         NotificationCenter.default.addObserver(forName: NSView.frameDidChangeNotification, object: container, queue: nil) { [weak window, weak container] _ in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated {
-                    if let window, let container, abs(container.frame.height - barHeight) > 0.5 { placeButtons(window) }
+                    if let window, let container, abs(container.frame.height - shownHeight) > 0.5 { placeButtons(window) }
                 }
             }
         }
@@ -45,11 +49,11 @@ enum WindowChrome {
     static func placeButtons(_ window: NSWindow) {
         guard !window.styleMask.contains(.fullScreen), let close = window.standardWindowButton(.closeButton),
               let container = close.superview?.superview else { return }
-        container.frame = NSRect(x: 0, y: window.frame.height - barHeight, width: window.frame.width, height: barHeight)
+        container.frame = NSRect(x: 0, y: window.frame.height - shownHeight, width: window.frame.width, height: shownHeight)
         close.superview?.frame = container.bounds
         for (i, kind) in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].enumerated() {
             guard let button = window.standardWindowButton(kind) else { continue }
-            button.setFrameOrigin(NSPoint(x: 20 + CGFloat(i) * 23, y: (barHeight - button.frame.height) / 2))
+            button.setFrameOrigin(NSPoint(x: 20 + CGFloat(i) * 23, y: (shownHeight - button.frame.height) / 2))
         }
     }
 }

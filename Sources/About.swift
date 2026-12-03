@@ -21,6 +21,9 @@ enum About {
     private final class SupportOpener: NSObject { @objc func go() { NSWorkspace.shared.open(URL(string: "https://github.com/sponsors/starbudweiser")!) } }
     private static let opener = SupportOpener()
 
+    /// La prochaine ouverture refait la fenêtre (taille d'interface changée).
+    static func reset() { window?.close(); window = nil }
+
     static func show() {
         if window == nil || language != L.code { window?.close(); window = makeWindow(); language = L.code }
         guard let w = window else { return }
@@ -86,9 +89,11 @@ enum About {
             stack.topAnchor.constraint(equalTo: bar.bottomAnchor), stack.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: content.trailingAnchor), stack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
-        window.contentView = content
         content.layoutSubtreeIfNeeded(); content.layoutSubtreeIfNeeded()
-        window.setContentSize(content.fittingSize)
+        let zoom = CGFloat(Zoom.fitting(Model.shared.config.app.zoom, in: Zoom.screenArea)), size = content.fittingSize
+        content.frame = NSRect(origin: .zero, size: size)
+        window.contentView = ZoomView(content, zoom: zoom)
+        window.setContentSize(NSSize(width: size.width * zoom, height: size.height * zoom))
         return window
     }
 }

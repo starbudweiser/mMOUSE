@@ -23,13 +23,13 @@
 - Import from LinearMouse (shell commands are never imported), export and import of your own settings.
 - Service: start at login, restart after a crash, menu bar, Dock, both or neither. ⌃⌥⌘M pauses everything.
 - Logi Options+: full block and restore, without uninstalling anything. Keyboards lose their Logitech settings while it is blocked.
-- French, English, Spanish, Italian. A highly legible font option. Automatic updates.
+- French, English, Spanish, Italian. A highly legible font option. The whole interface can be shown from 90 to 150 %, from the settings or with ⌥ + and ⌥ − (⌘ works too), as far as the screen allows. Automatic updates.
 
 macOS asks for the Accessibility permission. Mouse identification and pointer settings rely on private macOS interfaces that a system update could break.
 
 ## Français
 
-mMOUSE règle vos souris sous macOS : molette et défilement fluide, pointeur, boutons et gestes, avec des réglages propres à chaque souris et à chaque application. Chaque bouton peut avoir un appui court, long, double ou maintenu. Un schéma de la souris montre où se trouve chaque commande détectée. Les souris Logitech branchées en Bluetooth ou par câble reçoivent aussi leurs réglages matériels (résolution, molette, boutons, batterie) ; derrière un récepteur, ce n'est pas encore le cas. Les réglages de LinearMouse peuvent être repris, et Logi Options+ peut être bloqué de façon réversible.
+mMOUSE règle vos souris sous macOS : molette et défilement fluide, pointeur, boutons et gestes, avec des réglages propres à chaque souris et à chaque application. Chaque bouton peut avoir un appui court, long, double ou maintenu. Un schéma de la souris montre où se trouve chaque commande détectée. Les souris Logitech branchées en Bluetooth ou par câble reçoivent aussi leurs réglages matériels (résolution, molette, boutons, batterie) ; derrière un récepteur, ce n'est pas encore le cas. Les réglages de LinearMouse peuvent être repris, et Logi Options+ peut être bloqué de façon réversible. L'interface s'affiche de 90 à 150 %, depuis les réglages ou avec ⌥ + et ⌥ −, dans la limite de l'écran.
 
 ## Development
 

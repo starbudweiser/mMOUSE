@@ -180,6 +180,7 @@ struct AppSettings: Codable, Equatable {
     var theme = ThemeChoice.dark
     var language = "auto"
     var legibleFont = false                            // police Atkinson Hyperlegible Next au lieu de celle du système
+    var zoom = 1.0                                     // taille de toute l'interface (`Zoom.levels`)
     var autoUpdate = true
 }
 

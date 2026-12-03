@@ -35,6 +35,7 @@ final class Model: ObservableObject {
     @Published var gestureButton = 0                   // bouton choisi dans « Maintenir et glisser »
     @Published var appSelection: String?               // profil d'appli ouvert ; nil : la souris
     @Published var frontApp = ""
+    @Published var shownZoom = 1.0                     // taille utilisée : celle choisie, si elle tient à l'écran
     @Published var hardwareState: [String: LogiMouseState] = [:]   // souris Logitech ouvertes
     @Published var detecting = false
     @Published var detected = 0                        // commandes apprises pendant la détection en cours
@@ -159,11 +160,15 @@ final class Model: ObservableObject {
         let a = config.app, b = old.app
         if a.theme != b.theme { applyTheme() }
         if a.legibleFont != b.legibleFont { Fonts.apply(a.legibleFont) }
+        if a.zoom != b.zoom { AppDelegate.shared?.applyZoom() }
         if a.presence != b.presence || a.colorIcon != b.colorIcon || a.batteryInMenuBar != b.batteryInMenuBar || a.language != b.language { Presence.shared.apply() }
         if a.language != b.language { L.force(a.language); NSApp.mainMenu = AppDelegate.shared?.mainMenu() }
         if serviceInstalled && (a.keepAlive != b.keepAlive || a.startHidden != b.startHidden) { ServiceAgent.install(keepAlive: a.keepAlive, hidden: a.startHidden) }
         if a.logiWhen != b.logiWhen { reconcileLogi() }
     }
+
+    /// ⌥ + (1), ⌥ − (−1), ⌥ 0 (0).
+    func zoom(_ step: Int) { config.app.zoom = Zoom.next(from: shownZoom, step: step, in: Zoom.available(in: Zoom.screenArea)) }
 
     func applyTheme() { Socle.apply(config.app.theme == .dark ? .dark : config.app.theme == .sand ? .light : .system) }
 

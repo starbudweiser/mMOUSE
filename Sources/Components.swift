@@ -118,6 +118,7 @@ struct Seg: View {
     var full = false
     var disabled: Set<Int> = []
     var padding: CGFloat = 10
+    var disabledHelp = "soon.help"
     var action: (Int) -> Void = { _ in }
     var body: some View {
         HStack(spacing: 2) {
@@ -129,7 +130,7 @@ struct Seg: View {
                         .background(i == selected ? C.accentFill : .clear, in: RoundedRectangle(cornerRadius: 4))
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).disabled(disabled.contains(i)).opacity(disabled.contains(i) ? 0.4 : 1)
-                    .help(disabled.contains(i) ? L.t("soon.help") : "")
+                    .help(disabled.contains(i) ? L.t(disabledHelp) : "")
             }
         }.padding(2).background(C.bgSunken, in: RoundedRectangle(cornerRadius: 4))
     }

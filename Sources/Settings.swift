@@ -110,6 +110,10 @@ struct SettingsView: View {
             PickRow(label: L.t("look.language"), value: names[m.config.app.language] ?? "?",
                     items: ["auto", "fr", "en", "es", "it"].map { code in (names[code]!, { m.config.app.language = code }) })
             toggle("look.legible", \.legibleFont)
+            Hint(L.t("look.size"))
+            let allowed = Zoom.available(in: Zoom.screenArea)
+            Seg(items: Zoom.levels.map { "\(Int(($0 * 100).rounded())) %" }, selected: Zoom.levels.firstIndex(of: m.shownZoom) ?? -1, full: true,
+                disabled: Set(Zoom.levels.indices.filter { !allowed.contains(Zoom.levels[$0]) }), padding: 4, disabledHelp: "look.sizeTooBig") { m.config.app.zoom = Zoom.levels[$0] }
         }
     }
 

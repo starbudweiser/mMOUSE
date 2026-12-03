@@ -28,6 +28,12 @@ enum L {
 
     // [fr, en, es, it]
     static let table: [String: [String]] = [
+        "look.size": ["Taille de l'interface (⌥ + / ⌥ − / ⌥ 0)", "Interface size (⌥ + / ⌥ − / ⌥ 0)", "Tamaño de la interfaz (⌥ + / ⌥ − / ⌥ 0)", "Dimensione interfaccia (⌥ + / ⌥ − / ⌥ 0)"],
+        "look.sizeTooBig": ["Trop grand pour cet écran", "Too large for this screen", "Demasiado grande para esta pantalla", "Troppo grande per questo schermo"],
+        "menu.view": ["Présentation", "View", "Visualización", "Vista"],
+        "menu.zoomIn": ["Agrandir", "Zoom In", "Ampliar", "Ingrandisci"],
+        "menu.zoomOut": ["Réduire l'interface", "Zoom Out", "Reducir", "Riduci"],
+        "menu.zoomReset": ["Taille réelle", "Actual Size", "Tamaño real", "Dimensioni reali"],
         "look.legible": ["Police très lisible", "Highly legible font", "Tipografía muy legible", "Carattere molto leggibile"],
         "act.nextDPI": ["Palier suivant", "Next resolution step", "Siguiente nivel", "Livello successivo"],
         "act.shortcut": ["Raccourci macOS", "macOS Shortcut", "Atajo de macOS", "Comando rapido"],
