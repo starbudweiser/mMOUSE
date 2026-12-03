@@ -139,20 +139,20 @@ enum SelfTest {
         failed += tap(&total)
 
         let wide = NSSize(width: 3440, height: 1326), laptop = NSSize(width: 1512, height: 944)
-        check(Zoom.available(in: wide) == Zoom.levels && Zoom.available(in: laptop) == [0.9, 1.0, 1.15] && Zoom.available(in: NSSize(width: 800, height: 600)) == [0.9, 1.0], "tailles qui tiennent à l'écran")
-        check(Zoom.next(from: 1, step: 1, in: Zoom.levels) == 1.15 && Zoom.next(from: 1.15, step: 1, in: Zoom.available(in: laptop)) == 1.15
-              && Zoom.next(from: 0.9, step: -1, in: Zoom.levels) == 0.9 && Zoom.next(from: 1.5, step: 0, in: Zoom.levels) == 1, "paliers de taille")
+        check(InterfaceZoom.available(in: wide, base: Zoom.base) == InterfaceZoom.levels && InterfaceZoom.available(in: laptop, base: Zoom.base) == [0.9, 1.0, 1.15] && InterfaceZoom.available(in: NSSize(width: 800, height: 600), base: Zoom.base) == [0.9, 1.0], "tailles qui tiennent à l'écran")
+        check(InterfaceZoom.next(from: 1, step: 1, in: InterfaceZoom.levels) == 1.15 && InterfaceZoom.next(from: 1.15, step: 1, in: InterfaceZoom.available(in: laptop, base: Zoom.base)) == 1.15
+              && InterfaceZoom.next(from: 0.9, step: -1, in: InterfaceZoom.levels) == 0.9 && InterfaceZoom.next(from: 1.5, step: 0, in: InterfaceZoom.levels) == 1, "paliers de taille")
         // Claviers français (= avec ⇧ +, à avec ⇧ 0) et américain.
-        check(Zoom.step(plain: "=", shifted: "+") == 1 && Zoom.step(plain: "-", shifted: "_") == -1 && Zoom.step(plain: "à", shifted: "0") == 0
-              && Zoom.step(plain: "0", shifted: ")") == 0 && Zoom.step(plain: "a", shifted: "A") == nil, "touches de taille")
-        check(Zoom.fitting(1.5, in: wide) == 1.5 && Zoom.fitting(1.5, in: laptop) == 1.15 && Zoom.fitting(1.3, in: NSSize(width: 1080, height: 1920)) == 1.0
-              && Zoom.fitting(0.9, in: wide) == 0.9, "taille ramenée à l'écran")
+        check(InterfaceZoom.step(plain: "=", shifted: "+") == 1 && InterfaceZoom.step(plain: "-", shifted: "_") == -1 && InterfaceZoom.step(plain: "à", shifted: "0") == 0
+              && InterfaceZoom.step(plain: "0", shifted: ")") == 0 && InterfaceZoom.step(plain: "a", shifted: "A") == nil, "touches de taille")
+        check(InterfaceZoom.fitting(1.5, in: wide, base: Zoom.base) == 1.5 && InterfaceZoom.fitting(1.5, in: laptop, base: Zoom.base) == 1.15 && InterfaceZoom.fitting(1.3, in: NSSize(width: 1080, height: 1920), base: Zoom.base) == 1.0
+              && InterfaceZoom.fitting(0.9, in: wide, base: Zoom.base) == 0.9, "taille ramenée à l'écran")
         // Le chemin du clavier, avec la disposition active du Mac.
         func typed(_ character: String, _ modifiers: NSEvent.ModifierFlags) -> Int? {
             let code = HotKey.keyCode(for: character, fallback: -1)
             guard code >= 0, let e = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: 0, context: nil,
                                                       characters: character, charactersIgnoringModifiers: character, isARepeat: false, keyCode: UInt16(code)) else { return nil }
-            return Zoom.step(of: e)
+            return InterfaceZoom.step(of: e)
         }
         check(typed("=", .option) == 1 && typed("-", .option) == -1 && typed("=", .command) == 1 && typed("-", [.option, .shift]) == -1, "⌥ + et ⌥ − au clavier")
         check(typed("-", []) == nil && typed("-", .control) == nil && typed("-", [.command, .option]) == nil, "autres combinaisons laissées")

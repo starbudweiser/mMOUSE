@@ -168,7 +168,7 @@ final class Model: ObservableObject {
     }
 
     /// ⌥ + (1), ⌥ − (−1), ⌥ 0 (0).
-    func zoom(_ step: Int) { config.app.zoom = Zoom.next(from: shownZoom, step: step, in: Zoom.available(in: Zoom.screenArea)) }
+    func zoom(_ step: Int) { config.app.zoom = InterfaceZoom.next(from: shownZoom, step: step, in: InterfaceZoom.available(in: Zoom.screenArea, base: Zoom.base)) }
 
     func applyTheme() { Socle.apply(config.app.theme == .dark ? .dark : config.app.theme == .sand ? .light : .system) }
 

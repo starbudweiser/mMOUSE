@@ -12,10 +12,10 @@ if [ -n "${DEV:-}" ]; then APP="mMOUSE DEV.app"; ID="fr.stephan.mmouse.dev"; NAM
 DEST="${MMOUSE_INSTALL_DIR:-$HOME/Applications/Applications Personnelles}"
 
 # fichiers communs : Socle et mise à jour automatique, recopiés à chaque build
-for f in Socle.swift TitleBand.swift; do [ -f "$TOOLS/DESIGN/Socle/swift/$f" ] && cp "$TOOLS/DESIGN/Socle/swift/$f" Sources/$f; done
+for f in Socle.swift TitleBand.swift InterfaceZoom.swift; do [ -f "$TOOLS/DESIGN/Socle/swift/$f" ] && cp "$TOOLS/DESIGN/Socle/swift/$f" Sources/$f; done
 for f in Updater.swift UpdaterView.swift; do [ -f "$TOOLS/MAC/_tools/shared/$f" ] && cp "$TOOLS/MAC/_tools/shared/$f" Sources/$f; done
 # dépôt public : aucune mention personnelle dans les fichiers communs recopiés
-sed -i '' -e "s/St.phan/l'auteur/g" Sources/Socle.swift Sources/TitleBand.swift Sources/Updater.swift Sources/UpdaterView.swift
+sed -i '' -e "s/St.phan/l'auteur/g" Sources/Socle.swift Sources/TitleBand.swift Sources/InterfaceZoom.swift Sources/Updater.swift Sources/UpdaterView.swift
 [ -f assets/mMOUSE.icns ] || ./assets/make_icon.sh
 
 rm -rf "$APP" build

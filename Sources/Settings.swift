@@ -111,9 +111,9 @@ struct SettingsView: View {
                     items: ["auto", "fr", "en", "es", "it"].map { code in (names[code]!, { m.config.app.language = code }) })
             toggle("look.legible", \.legibleFont)
             Hint(L.t("look.size"))
-            let allowed = Zoom.available(in: Zoom.screenArea)
-            Seg(items: Zoom.levels.map { "\(Int(($0 * 100).rounded())) %" }, selected: Zoom.levels.firstIndex(of: m.shownZoom) ?? -1, full: true,
-                disabled: Set(Zoom.levels.indices.filter { !allowed.contains(Zoom.levels[$0]) }), padding: 4, disabledHelp: "look.sizeTooBig") { m.config.app.zoom = Zoom.levels[$0] }
+            let allowed = InterfaceZoom.available(in: Zoom.screenArea, base: Zoom.base)
+            Seg(items: InterfaceZoom.levels.map(InterfaceZoom.label), selected: InterfaceZoom.levels.firstIndex(of: m.shownZoom) ?? -1, full: true,
+                disabled: Set(InterfaceZoom.levels.indices.filter { !allowed.contains(InterfaceZoom.levels[$0]) }), padding: 4, disabledHelp: "look.sizeTooBig") { m.config.app.zoom = InterfaceZoom.levels[$0] }
         }
     }
 

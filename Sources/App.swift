@@ -3,10 +3,8 @@ import AppKit
 import Carbon.HIToolbox
 import SwiftUI
 
-final class MainWindow: NSWindow {
+final class MainWindow: ZoomableWindow {
     var offscreen = false
-    /// Interface agrandie : SwiftUI dessine à la densité voulue, sinon il étire l'image dessinée à 100 % (flou).
-    override var backingScaleFactor: CGFloat { super.backingScaleFactor * WindowChrome.scale }
     override func miniaturize(_ sender: Any?) {
         if MainActor.assumeIsolated({ Model.shared.config.app.minimizeToTray }) { orderOut(sender) } else { super.miniaturize(sender) }
     }
@@ -58,8 +56,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { e in
             MainActor.assumeIsolated {
                 let m = Model.shared
-                // Taille de l'interface : ⌥ ou ⌘ avec + − 0. Pendant la saisie d'un texte, ⌥ garde son usage.
-                if !m.recording, let step = Zoom.step(of: e), !(e.modifierFlags.contains(.option) && NSApp.keyWindow?.firstResponder is NSTextView) {
+                // Taille de l'interface : ⌥ ou ⌘ avec + − 0.
+                if !m.recording, let step = InterfaceZoom.shortcut(e) {
                     m.zoom(step)
                     return nil
                 }
@@ -82,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func makeWindow() -> MainWindow {
         let size = NSSize(width: 1200, height: 760)
-        Model.shared.shownZoom = Zoom.fitting(Model.shared.config.app.zoom, in: Zoom.screenArea)
+        Model.shared.shownZoom = InterfaceZoom.fitting(Model.shared.config.app.zoom, in: Zoom.screenArea, base: Zoom.base)
         let zoom = CGFloat(Model.shared.shownZoom)
         WindowChrome.scale = zoom
         let shown = NSSize(width: size.width * zoom, height: size.height * zoom)
@@ -111,25 +109,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     /// Nouvelle taille d'interface : la fenêtre grandit ou rétrécit avec son contenu, coin haut gauche fixe.
     func applyZoom() {
         About.reset()
-        guard let w = window, let view = w.contentView else { return }
-        Model.shared.shownZoom = Zoom.fitting(Model.shared.config.app.zoom, in: w.screen?.visibleFrame.size ?? Zoom.screenArea)
-        let zoom = CGFloat(Model.shared.shownZoom), ratio = zoom / WindowChrome.scale
-        let smallest = NSSize(width: Zoom.base.width * zoom, height: Zoom.base.height * zoom)
-        var size = NSSize(width: max(smallest.width, view.frame.width * ratio), height: max(smallest.height, view.frame.height * ratio))
-        let area = w.screen?.visibleFrame
-        if let area { size.width = min(size.width, max(smallest.width, area.width)); size.height = min(size.height, max(smallest.height, area.height)) }
-        // Au pixel entier : une fraction de pixel suffit à brouiller le rendu.
-        size = NSSize(width: size.width.rounded(), height: size.height.rounded())
-        var corner = NSPoint(x: w.frame.minX, y: w.frame.maxY)
-        WindowChrome.scale = zoom
-        w.contentMinSize = smallest
-        w.setContentSize(size)
-        if let area {
-            corner.x = max(area.minX, min(corner.x, area.maxX - size.width))
-            corner.y = min(area.maxY, max(corner.y, area.minY + size.height))
-        }
-        w.setFrameTopLeftPoint(corner)
-        placeButtons()
+        guard let w = window else { return }
+        Model.shared.shownZoom = InterfaceZoom.fitting(Model.shared.config.app.zoom, in: w.screen?.visibleFrame.size ?? Zoom.screenArea, base: Zoom.base)
+        InterfaceZoom.resize(w, to: CGFloat(Model.shared.shownZoom), base: Zoom.base)
     }
 
     private func placeButtons() { if let w = window { WindowChrome.placeButtons(w) } }
@@ -164,10 +146,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         add(edit, L.t("menu.cut"), #selector(NSText.cut(_:)), "x"); add(edit, L.t("menu.copy"), #selector(NSText.copy(_:)), "c")
         add(edit, L.t("menu.paste"), #selector(NSText.paste(_:)), "v"); add(edit, L.t("menu.selectAll"), #selector(NSText.selectAll(_:)), "a")
         let view = submenu(L.t("menu.view"))
-        for (key, title, action) in [("+", "menu.zoomIn", #selector(zoomIn)), ("-", "menu.zoomOut", #selector(zoomOut)), ("0", "menu.zoomReset", #selector(zoomReset))] {
-            add(view, L.t(title), action, key, self)
-            view.items.last?.keyEquivalentModifierMask = .option
-        }
+        InterfaceZoom.addMenuItems(to: view, titles: (L.t("menu.zoomIn"), L.t("menu.zoomOut"), L.t("menu.zoomReset")), target: self,
+                                   actions: (#selector(zoomIn), #selector(zoomOut), #selector(zoomReset)))
         let win = submenu(L.t("menu.window"))
         add(win, L.t("menu.minimize"), #selector(NSWindow.performMiniaturize(_:)), "m")
         add(win, L.t("menu.close"), #selector(NSWindow.performClose(_:)), "w")

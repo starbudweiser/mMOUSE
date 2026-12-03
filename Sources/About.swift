@@ -90,7 +90,7 @@ enum About {
             stack.trailingAnchor.constraint(equalTo: content.trailingAnchor), stack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
         ])
         content.layoutSubtreeIfNeeded(); content.layoutSubtreeIfNeeded()
-        let zoom = CGFloat(Zoom.fitting(Model.shared.config.app.zoom, in: Zoom.screenArea)), size = content.fittingSize
+        let zoom = CGFloat(InterfaceZoom.fitting(Model.shared.config.app.zoom, in: Zoom.screenArea, base: Zoom.base)), size = content.fittingSize
         content.frame = NSRect(origin: .zero, size: size)
         window.contentView = ZoomView(content, zoom: zoom)
         window.setContentSize(NSSize(width: size.width * zoom, height: size.height * zoom))
