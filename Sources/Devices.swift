@@ -11,6 +11,9 @@ struct Mouse: Identifiable, Equatable {
     var transport: String? = nil
     var identifier: String { vendorID == 0 ? "—" : String(format: "%04X:%04X", vendorID, productID) }
     var isLogitech: Bool { vendorID == 0x046D }
+    /// Seules celles-ci font bloquer Logi Options+. Le MX Dialpad (BC00) se déclare comme une souris sans en être
+    /// une : le prendre en compte priverait le clavier et lui-même de leurs réglages Logitech.
+    var isLogitechMouse: Bool { isLogitech && productID != 0xBC00 && !name.localizedCaseInsensitiveContains("dialpad") }
 }
 
 /// Accès aux services HID (`IOHIDEventSystemClient`, API privée, vérifiée sur macOS 27).

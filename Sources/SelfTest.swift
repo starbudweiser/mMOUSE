@@ -57,6 +57,9 @@ enum SelfTest {
         check(LogiBlocker.decision(when: .mouseConnected, logiMouseConnected: true, running: true, blockedByUs: false) == true, "souris connectée")
         check(LogiBlocker.decision(when: .mouseConnected, logiMouseConnected: false, running: false, blockedByUs: true) == false, "souris débranchée")
         check(LogiBlocker.decision(when: .mouseConnected, logiMouseConnected: false, running: false, blockedByUs: false) == nil, "arrêté par un autre : laissé")
+        check(Mouse(name: "LIFT", vendorID: 0x046D, productID: 0xB031).isLogitechMouse && !Mouse(name: "Viper", vendorID: 0x1532).isLogitechMouse, "souris Logitech reconnue")
+        check(!Mouse(name: "MX Dialpad", vendorID: 0x046D, productID: 0xBC00).isLogitechMouse
+              && !Mouse(name: "MX Dialpad", vendorID: 0x046D, productID: 0xC548).isLogitechMouse, "molette d'appoint : Logi Options+ laissé")
 
         let agent = ServiceAgent.plist(executable: "/x/mMOUSE", keepAlive: true, hidden: true)
         check(agent["ProgramArguments"] as? [String] == ["/x/mMOUSE", "--service"] && agent["KeepAlive"] != nil, "agent de session")

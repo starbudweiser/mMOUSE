@@ -205,7 +205,7 @@ final class Model: ObservableObject {
     }
     private func reconcileLogi() {
         guard config.app.setupDone, !logiBusy else { return }
-        let connected = mice.contains { $0.connected && $0.isLogitech }
+        let connected = mice.contains { $0.connected && $0.isLogitechMouse }
         guard let block = LogiBlocker.decision(when: config.app.logiWhen, logiMouseConnected: connected, running: logi.running, blockedByUs: logi.blockedByUs) else { return }
         logiWork { block ? LogiBlocker.block() : LogiBlocker.unblock() }
     }

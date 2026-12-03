@@ -107,7 +107,7 @@ struct LogiBox: View {
     @ObservedObject var m: Model
     var body: some View {
         let running = m.logi.running
-        let mouse = m.mice.contains { $0.connected && $0.isLogitech }
+        let mouse = m.mice.contains { $0.connected && $0.isLogitechMouse }
         VStack(spacing: 6) {
             Text(running ? L.t("logi.running") : "✓ " + L.t("logi.blocked")).font(ui(12, .bold)).foregroundStyle(running ? (mouse ? C.warning : C.textMuted) : C.success)
             Text(running ? L.t(mouse ? "logi.conflict" : "logi.noMouse") : L.t("logi.stopped")).font(ui(11)).foregroundStyle(C.textMuted)
