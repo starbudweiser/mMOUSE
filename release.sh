@@ -12,7 +12,9 @@ git fetch -q origin main
 [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || { echo "release : pas synchronisé avec origin/main (push manquant)" >&2; exit 1; }
 VERSION="$VERSION" UNIVERSAL=1 NO_INSTALL=1 ./build_app.sh
 mMOUSE.app/Contents/MacOS/mMOUSE --selftest
-DIST="$DIST" "$NOTARIZE" mMOUSE.app
+# Les scripts affectés aux boutons envoient des Apple Events : le runtime renforcé demande ce droit.
+DIST="$DIST" APP_ENTITLEMENTS="$PWD/Resources/release.entitlements" "$NOTARIZE" mMOUSE.app
+codesign -d --entitlements - "$DIST/mMOUSE.app" 2>/dev/null | grep -q automation.apple-events || { echo "release : droit Apple Events absent de l'application signée" >&2; exit 1; }
 (cd "$DIST" && shasum -a 256 mMOUSE.zip > mMOUSE.zip.sha256)
 python3 /Volumes/SKYRIM/TOOLS/MAC/_tools/release_notes.py mMOUSE "$VERSION" --sha "$DIST/mMOUSE.zip.sha256" -o "$DIST/notes.md"
 gh release create "v$VERSION" "$DIST/mMOUSE.zip" "$DIST/mMOUSE.zip.sha256" --target main --title "mMOUSE $VERSION" --notes-file "$DIST/notes.md"
