@@ -5,6 +5,8 @@ import SwiftUI
 
 final class MainWindow: NSWindow {
     var offscreen = false
+    /// Interface agrandie : SwiftUI dessine à la densité voulue, sinon il étire l'image dessinée à 100 % (flou).
+    override var backingScaleFactor: CGFloat { super.backingScaleFactor * WindowChrome.scale }
     override func miniaturize(_ sender: Any?) {
         if MainActor.assumeIsolated({ Model.shared.config.app.minimizeToTray }) { orderOut(sender) } else { super.miniaturize(sender) }
     }
@@ -116,6 +118,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         var size = NSSize(width: max(smallest.width, view.frame.width * ratio), height: max(smallest.height, view.frame.height * ratio))
         let area = w.screen?.visibleFrame
         if let area { size.width = min(size.width, max(smallest.width, area.width)); size.height = min(size.height, max(smallest.height, area.height)) }
+        // Au pixel entier : une fraction de pixel suffit à brouiller le rendu.
+        size = NSSize(width: size.width.rounded(), height: size.height.rounded())
         var corner = NSPoint(x: w.frame.minX, y: w.frame.maxY)
         WindowChrome.scale = zoom
         w.contentMinSize = smallest
