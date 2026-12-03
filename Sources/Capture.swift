@@ -54,6 +54,23 @@ enum Capture {
         case "scroll": m.tab = .scroll
         case "pointer": m.tab = .pointer
         case "gestures": m.tab = .gestures
+        case "logitech":
+            m.mice = [Mouse(name: "Logitech LIFT", connected: true, battery: 80, vendorID: 0x046D, productID: 0xB031, transport: "Bluetooth Low Energy")]
+            m.selection = "Logitech LIFT"
+            m.logi = LogiBlocker.State()
+            m.hardwareState["046D:B031"] = LogiMouseState(resolutions: stride(from: 400, through: 4000, by: 100).map { $0 }, dpi: 1600, hasWheel: true, canInvert: true, hiRes: true, controls: [0xFD, 0x53, 0x56], battery: 80)
+            m.config.hardware["046D:B031"] = Hardware(controls: ["00FD": ButtonAction(kind: .nextDPI)])
+            m.tab = .logitech
+        case "app":
+            m.config.apps = [AppProfile(app: "com.blackmagic-design.DaVinciResolve", name: "DaVinci Resolve", rules: Rules(vertical: ScrollAxis(mode: .lines, lines: 1), option: .zoom,
+                                    buttons: ["3": ButtonAction(kind: .keystroke, label: "⌘ Z"), "4": ButtonAction(kind: .keystroke, label: "⇧ ⌘ Z")])),
+                             AppProfile(app: "com.adobe.AfterEffects", name: "After Effects", rules: Rules(shift: .horizontal, command: .zoom, option: .precise)),
+                             AppProfile(app: "com.apple.Safari", name: "Safari", rules: Rules(buttons: ["3": ButtonAction(kind: .back)]))]
+            m.appSelection = m.config.apps[0].id
+        case "smooth": m.config.general.scroll.vertical.mode = .smooth; m.tab = .scroll
+        case "buttons2":
+            m.config.general.buttons.merge(["2#long": ButtonAction(kind: .appExpose), "3#long": ButtonAction(kind: .spaceLeft), "4#double": ButtonAction(kind: .mute)]) { _, b in b }
+            m.selected = .button(3); m.tab = .buttons
         case "settings": m.showSettings = true
         case "dialog": m.prompt = .block
         default: break

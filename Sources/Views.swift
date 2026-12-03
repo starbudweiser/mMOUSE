@@ -13,7 +13,7 @@ struct RootView: View {
                 else {
                     HStack(alignment: .top, spacing: 12) {
                         Sidebar(m: m).frame(width: 220)
-                        MainPage(m: m).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        Group { if m.appProfile != nil { AppProfilePage(m: m) } else { MainPage(m: m) } }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                         Detail(m: m).frame(width: 260)
                     }.padding(12)
                 }
@@ -21,6 +21,7 @@ struct RootView: View {
         }
         .font(ui(13)).foregroundStyle(C.text).background(C.bg)
         .overlay { if m.prompt == .block { BlockDialog(m: m) } }
+        .overlay { if m.recording && (m.appSelection != nil || m.tab != .buttons) { KeyPrompt(m: m) } }
         .ignoresSafeArea(.container, edges: .top)
         .id("\(L.code)-\(m.config.app.legibleFont)")
     }
@@ -46,7 +47,7 @@ struct Sidebar: View {
             section(L.t("side.mice"))
             if m.mice.isEmpty { Hint(L.t("side.none")).padding(.horizontal, 8) }
             ForEach(m.mice.prefix(7)) { mouse in
-                row(selected: mouse.name == m.selection, action: { m.selection = mouse.name }) {
+                row(selected: m.appSelection == nil && mouse.name == m.selection, action: { m.openApp(nil); m.selection = mouse.name }) {
                     Image(systemName: "computermouse").font(ui(12)).frame(width: 16)
                     Text(mouse.name).lineLimit(1).truncationMode(.tail).foregroundStyle(mouse.connected ? C.text : C.textMuted).help(mouse.name)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -55,14 +56,24 @@ struct Sidebar: View {
                 }
             }
             section(L.t("side.profiles"))
-            row(selected: false, action: {}) {
-                Text("✶").font(ui(10, .bold)).frame(width: 20, height: 20).background(C.control, in: RoundedRectangle(cornerRadius: 4))
-                Text(L.t("side.allApps")).lineLimit(1)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    row(selected: false, action: { m.openApp(nil) }) {
+                        badge("✶")
+                        Text(L.t("side.allApps")).lineLimit(1)
+                    }
+                    ForEach(m.config.apps) { a in
+                        row(selected: m.appSelection == a.id, action: { m.openApp(a.id) }) {
+                            badge(initials(a.name))
+                            Text(a.name).lineLimit(1).help(a.name).foregroundStyle(a.enabled ? C.text : C.textMuted).frame(maxWidth: .infinity, alignment: .leading)
+                            Text(a.enabled ? ruleCount(a.rules.count) : L.t("side.disabled")).font(ui(11)).foregroundStyle(C.textMuted).fixedSize()
+                        }
+                    }
+                }
             }
             Spacer(minLength: 8)
             if m.logi.installed { LogiBox(m: m).padding(.bottom, 8) }
-            HStack(spacing: 6) { Text(L.t("side.addApp")); Soon(lot: 2) }
-                .font(ui(13, .medium)).foregroundStyle(C.textMuted).frame(maxWidth: .infinity, minHeight: 28).background(C.control, in: RoundedRectangle(cornerRadius: 4))
+            Button("+ " + L.t("side.addApp")) { Dialogs.addApp() }.buttonStyle(Btn()).frame(maxWidth: .infinity)
         }
         .padding(6).frame(maxHeight: .infinity, alignment: .top)
         .background(alignment: .bottom) {
@@ -73,6 +84,13 @@ struct Sidebar: View {
         }
         .background(C.surfaceRaised).clipShape(RoundedRectangle(cornerRadius: 4))
         .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(C.border, lineWidth: 1).allowsHitTesting(false))
+    }
+    private func badge(_ text: String) -> some View {
+        Text(text).font(ui(10, .bold)).frame(width: 20, height: 20).background(C.control, in: RoundedRectangle(cornerRadius: 4))
+    }
+    private func initials(_ name: String) -> String {
+        let words = name.split(separator: " ")
+        return words.count > 1 ? words.prefix(2).compactMap { $0.first.map(String.init) }.joined() : String(name.prefix(2))
     }
     private func section(_ t: String) -> some View {
         Text(t).font(ui(11, .semibold)).foregroundStyle(C.textMuted).padding(.horizontal, 8).padding(.top, 8).padding(.bottom, 4)
@@ -105,7 +123,14 @@ struct Detail: View {
     @ObservedObject var m: Model
     var body: some View {
         VStack(spacing: 12) {
-            if m.tab == .buttons { ButtonEditor(m: m) } else { state; test }
+            if m.appProfile != nil { priority; test }
+            else if m.tab == .buttons { ButtonEditor(m: m) } else { state; test }
+        }
+    }
+    private var priority: some View {
+        Card(title: L.t("prio.title")) {
+            ForEach(1...4, id: \.self) { Text(L.t("prio.\($0)")).font(ui(13)) }
+            Hint(L.t("prio.hint"))
         }
     }
     private var state: some View {
@@ -164,8 +189,48 @@ struct BlockDialog: View {
     }
 }
 
+/// Saisie d'une combinaison demandée depuis une liste : on le dit à l'écran.
+struct KeyPrompt: View {
+    @ObservedObject var m: Model
+    var body: some View {
+        ZStack {
+            C.scrim.contentShape(Rectangle()).onTapGesture { m.stopRecording() }
+            VStack(spacing: 10) {
+                Text(L.t("keys.press")).font(ui(16, .bold)).foregroundStyle(C.textStrong)
+                Hint(L.t("keys.escape"))
+                Button(L.t("common.cancel")) { m.stopRecording() }.buttonStyle(Btn())
+            }
+            .padding(24).frame(width: 360).background(C.surface, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(C.border, lineWidth: 1))
+        }
+    }
+}
+
 @MainActor
 enum Dialogs {
+    /// Menu des applis ouvertes, puis « Choisir une application… ».
+    static func addApp() {
+        let m = Model.shared
+        let menu = NSMenu()
+        func item(_ title: String, _ action: @escaping () -> Void) {
+            let target = MenuAction(action)
+            let i = NSMenuItem(title: title, action: #selector(MenuAction.go), keyEquivalent: ""); i.target = target; i.representedObject = target
+            menu.addItem(i)
+        }
+        let known = Set(m.config.apps.map(\.app))
+        let running = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0.processIdentifier != getpid() }
+            .compactMap { a in a.bundleIdentifier.map { (id: $0, name: a.localizedName ?? $0) } }
+            .filter { !known.contains($0.id) }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        for a in running { item(a.name) { m.addApp(a.id, name: a.name) } }
+        menu.addItem(.separator())
+        item(L.t("side.chooseApp")) { if let a = chooseApp() { m.addApp(a.id, name: a.name) } }
+        menu.popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
+    }
+    static func chooseApp() -> (id: String, name: String)? {
+        let p = NSOpenPanel(); p.allowedContentTypes = [.application]; p.directoryURL = URL(fileURLWithPath: "/Applications")
+        guard p.runModal() == .OK, let url = p.url, let id = Bundle(url: url)?.bundleIdentifier else { return nil }
+        return (id, FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""))
+    }
     static func openAccessibility() {
         EventTap.askTrust()
         NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
@@ -177,12 +242,37 @@ enum Dialogs {
     static func importConfig() {
         let p = NSOpenPanel(); p.allowedContentTypes = [.json]; p.allowsMultipleSelection = false
         guard p.runModal() == .OK, let url = p.url else { return }
+        if !confirmScripts(url) { return }
         if !Model.shared.importConfig(from: url) { alert(L.t("import.failed")) }
+    }
+    static func importLinearMouse() {
+        guard let url = LinearImport.file, let data = try? Data(contentsOf: url),
+              let result = LinearImport.read(data, into: Model.shared.config) else { alert(L.t("lm.failed")); return }
+        let a = NSAlert(); a.messageText = Brand.name
+        var text = L.t("lm.found", result.imported)
+        if !result.skipped.isEmpty { text += "\n\n" + L.t("lm.skipped") + " " + result.skipped.sorted().joined(separator: ", ") + "." }
+        a.informativeText = text
+        a.addButton(withTitle: L.t("lm.apply")); a.addButton(withTitle: L.t("common.cancel"))
+        guard result.imported > 0 else { alert(text); return }
+        if a.runCenteredOnAppWindow() == .alertFirstButtonReturn { Model.shared.config = result.config; Model.shared.appSelection = nil }
     }
     static func exportConfig() {
         let p = NSSavePanel(); p.allowedContentTypes = [.json]; p.nameFieldStringValue = "mMOUSE.json"
         guard p.runModal() == .OK, let url = p.url else { return }
         do { try Model.shared.config.encoded().write(to: url, options: .atomic) } catch { alert(L.t("export.failed")) }
+    }
+    /// Un fichier importé qui lance des scripts est signalé avant d'être appliqué.
+    private static func confirmScripts(_ url: URL) -> Bool {
+        guard let d = try? Data(contentsOf: url), let c = Config.decode(d) else { return true }
+        let profiles = [c.general] + Array(c.mice.values)
+        var actions = profiles.flatMap { Array($0.buttons.values) + $0.gestures.drag.values.flatMap(\.values) + $0.gestures.chords.map(\.action) }
+        actions += c.apps.flatMap { Array(($0.rules.buttons ?? [:]).values) } + c.hardware.values.flatMap { Array($0.controls.values) }
+        let scripts = Set(actions.filter { $0.kind == .script || $0.kind == .shortcut }.compactMap(\.path))
+        guard !scripts.isEmpty else { return true }
+        let a = NSAlert(); a.messageText = Brand.name
+        a.informativeText = L.t("import.scripts") + "\n\n" + scripts.sorted().prefix(8).joined(separator: "\n")
+        a.addButton(withTitle: L.t("common.cancel")); a.addButton(withTitle: L.t("cfg.import"))
+        return a.runCenteredOnAppWindow() == .alertSecondButtonReturn
     }
     static func alert(_ text: String) {
         let a = NSAlert(); a.messageText = Brand.name; a.informativeText = text

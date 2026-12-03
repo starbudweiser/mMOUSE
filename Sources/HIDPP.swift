@@ -1,9 +1,21 @@
-// mMOUSE — essai HID++ 2.0 (souris et claviers Logitech), lecture seule : `mMOUSE --hidpp-probe`.
-// Aucune écriture dans l'appareil : on interroge la table des fonctions et l'état de détournement des boutons.
+// mMOUSE — dialogue HID++ 2.0 avec un appareil Logitech, et relevé en lecture seule : `mMOUSE --hidpp-probe`.
 import Foundation
 import IOKit.hid
 
-final class HIDPPDevice {
+/// Ce qu'il faut pour parler HID++ à un appareil (remplaçable par un faux dans les essais).
+protocol HIDPPLink: AnyObject {
+    func request(feature: UInt8, function: UInt8, _ params: [UInt8]) -> [UInt8]?
+}
+extension HIDPPLink {
+    func featureIndex(_ id: UInt16) -> UInt8? {
+        guard let r = request(feature: 0, function: 0, [UInt8(id >> 8), UInt8(id & 0xFF)]), r[0] != 0 else { return nil }
+        return r[0]
+    }
+}
+
+final class HIDPPDevice: HIDPPLink {
+    /// Annonce spontanée de l'appareil (fonction, événement, 16 octets).
+    var onNotification: ((UInt8, UInt8, [UInt8]) -> Void)?
     static let softwareID: UInt8 = 0x0B
     let device: IOHIDDevice
     let name: String
@@ -25,7 +37,10 @@ final class HIDPPDevice {
         IOHIDDeviceRegisterInputReportCallback(device, input, 64, { ctx, _, _, _, id, report, length in
             guard let ctx, id == 0x11 || id == 0x10 else { return }
             let me = Unmanaged<HIDPPDevice>.fromOpaque(ctx).takeUnretainedValue()
-            me.replies.append(Array(UnsafeBufferPointer(start: report, count: length)))
+            let bytes = Array(UnsafeBufferPointer(start: report, count: length))
+            // Identifiant logiciel nul : ce n'est pas une réponse à une requête, mais une annonce.
+            if bytes.count >= 4, bytes[1] == 0xFF, bytes[2] != 0xFF, bytes[3] & 0x0F == 0 { me.onNotification?(bytes[2], bytes[3] >> 4, Array(bytes.dropFirst(4))); return }
+            me.replies.append(bytes)
         }, context)
         IOHIDDeviceScheduleWithRunLoop(device, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
         return r
@@ -52,11 +67,6 @@ final class HIDPPDevice {
             }
         }
         return nil
-    }
-
-    func featureIndex(_ id: UInt16) -> UInt8? {
-        guard let r = request(feature: 0, function: 0, [UInt8(id >> 8), UInt8(id & 0xFF)]), r[0] != 0 else { return nil }
-        return r[0]
     }
 }
 

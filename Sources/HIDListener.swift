@@ -9,6 +9,31 @@ final class HIDListener {
     private var manager: IOHIDManager?
     private var watched: Set<String> = []
     var onSignal: ((Signal, String) -> Void)?
+    private var tracker: IOHIDManager?
+
+    /// Note quelle souris vient d'enfoncer un bouton (boutons seulement, pas les déplacements).
+    func track(_ on: Bool) {
+        let wanted = on && IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
+        guard wanted != (tracker != nil) else { return }
+        if let m = tracker {
+            IOHIDManagerUnscheduleFromRunLoop(m, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
+            IOHIDManagerClose(m, IOOptionBits(kIOHIDOptionsTypeNone)); tracker = nil
+            return
+        }
+        let m = IOHIDManagerCreate(kCFAllocatorDefault, 0)
+        IOHIDManagerSetDeviceMatching(m, [kIOHIDDeviceUsagePageKey: 1, kIOHIDDeviceUsageKey: 2] as CFDictionary)
+        IOHIDManagerSetInputValueMatching(m, [kIOHIDElementUsagePageKey: 9] as CFDictionary)
+        IOHIDManagerRegisterInputValueCallback(m, { _, _, _, value in
+            guard IOHIDValueGetIntegerValue(value) == 1 else { return }
+            let device = IOHIDElementGetDevice(IOHIDValueGetElement(value))
+            let v = IOHIDDeviceGetProperty(device, kIOHIDVendorIDKey as CFString) as? Int ?? 0
+            let p = IOHIDDeviceGetProperty(device, kIOHIDProductIDKey as CFString) as? Int ?? 0
+            EventTap.shared.active(device: String(format: "%04X:%04X", v, p))
+        }, nil)
+        IOHIDManagerScheduleWithRunLoop(m, CFRunLoopGetMain(), CFRunLoopMode.commonModes.rawValue)
+        IOHIDManagerOpen(m, IOOptionBits(kIOHIDOptionsTypeNone))
+        tracker = m
+    }
 
     /// Usages « Consumer » que macOS gère déjà (volume, lecture, luminosité, défilement horizontal) : laissés au reste du moteur.
     nonisolated static let handledByMacOS: Set<Int> = [0x30, 0x32, 0x6F, 0x70, 0xB0, 0xB1, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xCD, 0xE2, 0xE9, 0xEA, 0x238]

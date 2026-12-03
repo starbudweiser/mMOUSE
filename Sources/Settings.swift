@@ -99,7 +99,7 @@ struct SettingsView: View {
     private var configuration: some View {
         Card(title: L.t("cfg.title")) {
             HStack(spacing: 8) { Spacer(); Button(L.t("cfg.export")) { Dialogs.exportConfig() }.buttonStyle(Btn()); Button(L.t("cfg.import")) { Dialogs.importConfig() }.buttonStyle(Btn()); Spacer() }
-            HStack(spacing: 6) { Spacer(); Button(L.t("cfg.linearmouse")) {}.buttonStyle(Btn()).disabled(true); Soon(lot: 3); Spacer() }
+            HStack { Spacer(); Button(L.t("cfg.linearmouse")) { Dialogs.importLinearMouse() }.buttonStyle(Btn()).disabled(LinearImport.file == nil).help(LinearImport.file == nil ? L.t("lm.absent") : ""); Spacer() }
         }
     }
 

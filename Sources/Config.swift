@@ -1,14 +1,34 @@
 // mMOUSE — réglages enregistrés (JSON versionné). Par défaut tout est neutre : rien ne change tant qu'on n'a rien réglé.
 import Foundation
 
-enum ScrollMode: String, Codable, CaseIterable { case system, lines, pixels }
+enum ScrollMode: String, Codable, CaseIterable { case system, lines, pixels, smooth }
 enum WheelModifier: String, Codable, CaseIterable { case none, horizontal, zoom, precise, fast }
+enum SmoothPreset: String, Codable, CaseIterable { case soft, natural, quick, custom }
+
+/// Défilement fluide : la page glisse puis ralentit après chaque cran.
+struct Smooth: Codable, Equatable {
+    var preset = SmoothPreset.natural
+    var response = 0.45          // 0 (mou) à 1 (immédiat)
+    var speed = 1.2              // distance par cran
+    var acceleration = 0.8       // gain des crans rapprochés
+    var inertia = 0.65           // longueur de la glissade
+
+    static func preset(_ p: SmoothPreset) -> Smooth {
+        switch p {
+        case .soft: return Smooth(preset: p, response: 0.25, speed: 1.0, acceleration: 0.5, inertia: 0.8)
+        case .quick: return Smooth(preset: p, response: 0.8, speed: 1.4, acceleration: 1.0, inertia: 0.35)
+        case .natural, .custom: return Smooth(preset: p)
+        }
+    }
+}
 
 struct ScrollAxis: Codable, Equatable {
     var mode = ScrollMode.system
     var lines = 3
     var pixels = 40
     var reverse = false
+    var smooth = Smooth()
+    var noBounce = false         // fluide : pas de phases, donc pas de rebond en fin de page
 }
 
 struct ScrollSettings: Codable, Equatable {
@@ -27,10 +47,20 @@ struct PointerSettings: Codable, Equatable {
     var sensitivity = 1600             // 400 à 3200 ; 1600 = valeur de macOS
 }
 
-enum ActionKind: String, Codable {
+/// Pointeur en défilement et confort.
+struct Comfort: Codable, Equatable {
+    var dragScroll = false             // faire défiler en déplaçant la souris
+    var dragButton = 2                 // numéro CGEvent du bouton à maintenir
+    var dragSpeed = 1.0
+    var focusFollows = false           // la fenêtre survolée prend le focus
+    var debounce = false               // ignorer les doubles clics parasites
+    var debounceMs = 30
+}
+
+enum ActionKind: String, Codable, CaseIterable {
     case original, back, forward, missionControl, appExpose, spaceLeft, spaceRight, showDesktop, launchpad
     case playPause, nextTrack, previousTrack, volumeUp, volumeDown, mute, brightnessUp, brightnessDown
-    case leftClick, rightClick, middleClick, keystroke, none
+    case leftClick, rightClick, middleClick, keystroke, script, shortcut, nextDPI, none
 }
 
 struct ButtonAction: Codable, Equatable {
@@ -38,6 +68,25 @@ struct ButtonAction: Codable, Equatable {
     var keyCode: Int? = nil
     var flags: UInt64? = nil
     var label: String? = nil
+    var path: String? = nil            // fichier de script ou nom du Raccourci
+}
+
+enum Trigger: String, CaseIterable { case short, long, double, hold }
+enum Direction: String, CaseIterable { case up, down, left, right }
+enum WheelGesture: String, Codable, CaseIterable { case none, volume, tabs, zoom, spaces, horizontal, brightness }
+
+struct Chord: Codable, Equatable {
+    var a: String                      // clés d'action des deux boutons
+    var b: String
+    var action = ButtonAction(kind: .none)
+    func joins(_ x: String, _ y: String) -> Bool { (a == x && b == y) || (a == y && b == x) }
+}
+
+struct Gestures: Codable, Equatable {
+    var drag: [String: [String: ButtonAction]] = [:]   // bouton → direction → action
+    var distance = 50
+    var chords: [Chord] = []
+    var wheel: [String: WheelGesture] = [:]
 }
 
 /// Place d'une commande sur le dessin : repère connu ou point libre ; vue vide : retirée du dessin à la main.
@@ -58,10 +107,58 @@ struct DeviceLayout: Codable, Equatable {
 struct Profile: Codable, Equatable {
     var scroll = ScrollSettings()
     var pointer = PointerSettings()
-    var buttons: [String: ButtonAction] = [:]          // clé : `Signal.actionKey` (numéro de bouton, ou souris et signal)
+    var comfort = Comfort()
+    var gestures = Gestures()
+    var buttons: [String: ButtonAction] = [:]          // clé : `Profile.slot` (bouton, déclencheur, touches)
 
-    func action(_ key: String) -> ButtonAction { buttons[key] ?? ButtonAction() }
-    mutating func set(_ key: String, _ a: ButtonAction) { if key == "0" { return }; buttons[key] = a == ButtonAction() ? nil : a }
+    /// Bouton 3 : « 3 » (court), « 3#long », « 3@1048576#double » (avec ⌘).
+    static func slot(_ key: String, _ trigger: Trigger = .short, modifiers: UInt64 = 0) -> String {
+        key + (modifiers == 0 ? "" : "@\(modifiers)") + (trigger == .short ? "" : "#\(trigger.rawValue)")
+    }
+    func assigned(_ key: String, _ trigger: Trigger = .short, modifiers: UInt64 = 0) -> ButtonAction? { buttons[Self.slot(key, trigger, modifiers: modifiers)] }
+    func action(_ key: String, _ trigger: Trigger = .short, modifiers: UInt64 = 0) -> ButtonAction { assigned(key, trigger, modifiers: modifiers) ?? ButtonAction() }
+    mutating func set(_ key: String, _ a: ButtonAction, _ trigger: Trigger = .short, modifiers: UInt64 = 0) {
+        // Le clic gauche seul n'est jamais réaffecté.
+        if key == "0" { return }
+        buttons[Self.slot(key, trigger, modifiers: modifiers)] = a == ButtonAction() ? nil : a
+    }
+    mutating func clear(_ key: String) {
+        buttons = buttons.filter { $0.key != key && !$0.key.hasPrefix(key + "@") && !$0.key.hasPrefix(key + "#") }
+        gestures.drag[key] = nil; gestures.wheel[key] = nil
+        gestures.chords.removeAll { $0.a == key || $0.b == key }
+    }
+}
+
+/// Ce qu'un profil d'appli remplace : un champ absent vient du profil de la souris.
+struct Rules: Codable, Equatable {
+    var vertical: ScrollAxis? = nil
+    var horizontal: ScrollAxis? = nil
+    var shift: WheelModifier? = nil
+    var command: WheelModifier? = nil
+    var option: WheelModifier? = nil
+    var control: WheelModifier? = nil
+    var pointer: PointerSettings? = nil
+    var buttons: [String: ButtonAction]? = nil
+}
+
+struct AppProfile: Codable, Equatable, Identifiable {
+    var app = ""                       // identifiant de l'appli (bundle id)
+    var name = ""
+    /// Une appli peut avoir un profil par souris ou par écran.
+    var id: String { app + "|" + (mouse ?? "") + "|" + (screen ?? "") }
+    var enabled = true
+    var mouse: String? = nil           // nil : toutes les souris
+    var screen: String? = nil          // nil : tous les écrans
+    var rules = Rules()
+}
+
+/// Réglages écrits dans une souris Logitech ; nil : mMOUSE n'y touche pas.
+struct Hardware: Codable, Equatable {
+    var dpi: Int? = nil
+    var hiRes: Bool? = nil
+    var invert: Bool? = nil
+    var controls: [String: ButtonAction] = [:]         // identifiant de commande (hexa) → action ; absent : comme dans Boutons
+    var warnLow = true
 }
 
 enum PresenceMode: String, Codable, CaseIterable { case menubar, dock, both, none }
@@ -88,8 +185,11 @@ struct AppSettings: Codable, Equatable {
 
 struct Config: Codable, Equatable {
     var version = 1
-    var general = Profile()
-    var devices: [String: [Signal]] = [:]              // commandes détectées, souris par souris (« VVVV:PPPP »)
+    var general = Profile()                            // souris sans réglages propres
+    var mice: [String: Profile] = [:]                  // réglages souris par souris (« VVVV:PPPP »)
+    var apps: [AppProfile] = []
+    var hardware: [String: Hardware] = [:]
+    var devices: [String: [Signal]] = [:]              // commandes détectées, souris par souris
     var layout: [String: DeviceLayout] = [:]
     var app = AppSettings()
 
@@ -101,12 +201,28 @@ struct Config: Codable, Equatable {
     }
     static var file: URL { folder.appendingPathComponent("config.json") }
 
+    private static func object<T: Encodable>(_ value: T) -> [String: Any] {
+        (try? JSONSerialization.jsonObject(with: JSONEncoder().encode(value))) as? [String: Any] ?? [:]
+    }
+
     static func decode(_ data: Data) -> Config? {
         // Un champ absent (ancienne version) reprend sa valeur par défaut.
         guard let given = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-              given["version"] != nil, given["general"] != nil,
-              let base = try? JSONSerialization.jsonObject(with: JSONEncoder().encode(Config())) as? [String: Any],
-              let merged = try? JSONSerialization.data(withJSONObject: merge(base, given)) else { return nil }
+              given["version"] != nil, given["general"] != nil else { return nil }
+        var all = merge(object(Config()), given)
+        if let mice = all["mice"] as? [String: [String: Any]] { all["mice"] = mice.mapValues { merge(object(Profile()), $0) } }
+        if let hardware = all["hardware"] as? [String: [String: Any]] { all["hardware"] = hardware.mapValues { merge(object(Hardware()), $0) } }
+        if let apps = all["apps"] as? [[String: Any]] {
+            all["apps"] = apps.map { raw -> [String: Any] in
+                var p = merge(object(AppProfile()), raw)
+                var rules = p["rules"] as? [String: Any] ?? [:]
+                for key in ["vertical", "horizontal"] { if let a = rules[key] as? [String: Any] { rules[key] = merge(object(ScrollAxis()), a) } }
+                if let a = rules["pointer"] as? [String: Any] { rules["pointer"] = merge(object(PointerSettings()), a) }
+                p["rules"] = rules
+                return p
+            }
+        }
+        guard let merged = try? JSONSerialization.data(withJSONObject: all) else { return nil }
         return try? JSONDecoder().decode(Config.self, from: merged)
     }
     private static func merge(_ base: [String: Any], _ over: [String: Any]) -> [String: Any] {

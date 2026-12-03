@@ -56,18 +56,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { e in
             MainActor.assumeIsolated {
                 let m = Model.shared
-                    guard m.recording else { return e }
-                    m.recording = false
-                    if e.keyCode == UInt16(kVK_Escape) { return nil }
-                    var flags = CGEventFlags(), text = ""
-                    for (mod, flag, symbol) in [(NSEvent.ModifierFlags.control, CGEventFlags.maskControl, "⌃ "), (.option, .maskAlternate, "⌥ "), (.shift, .maskShift, "⇧ "), (.command, .maskCommand, "⌘ ")] where e.modifierFlags.contains(mod) {
-                        flags.insert(flag); text += symbol
-                    }
-                    let special: [UInt16: String] = [36: "↩", 48: "⇥", 49: "␣", 51: "⌫", 123: "←", 124: "→", 125: "↓", 126: "↑", 116: "⇞", 121: "⇟", 115: "↖", 119: "↘", 117: "⌦"]
-                    text += special[e.keyCode] ?? e.charactersIgnoringModifiers?.uppercased() ?? "?"
-                    if (123...126).contains(Int(e.keyCode)) { flags.formUnion([.maskSecondaryFn, .maskNumericPad]) }
-                    m.setAction(m.edited, ButtonAction(kind: .keystroke, keyCode: Int(e.keyCode), flags: flags.rawValue, label: text))
-                    return nil
+                guard m.recording else { return e }
+                let receive = m.onRecord
+                m.stopRecording()
+                if e.keyCode == UInt16(kVK_Escape) { return nil }
+                var flags = CGEventFlags(), text = ""
+                for (mod, flag, symbol) in [(NSEvent.ModifierFlags.control, CGEventFlags.maskControl, "⌃ "), (.option, .maskAlternate, "⌥ "), (.shift, .maskShift, "⇧ "), (.command, .maskCommand, "⌘ ")] where e.modifierFlags.contains(mod) {
+                    flags.insert(flag); text += symbol
+                }
+                let special: [UInt16: String] = [36: "↩", 48: "⇥", 49: "␣", 51: "⌫", 123: "←", 124: "→", 125: "↓", 126: "↑", 116: "⇞", 121: "⇟", 115: "↖", 119: "↘", 117: "⌦"]
+                text += special[e.keyCode] ?? e.charactersIgnoringModifiers?.uppercased() ?? "?"
+                if (123...126).contains(Int(e.keyCode)) { flags.formUnion([.maskSecondaryFn, .maskNumericPad]) }
+                receive?(ButtonAction(kind: .keystroke, keyCode: Int(e.keyCode), flags: flags.rawValue, label: text))
+                return nil
             }
         }
     }
@@ -99,7 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private func placeButtons() { if let w = window { WindowChrome.placeButtons(w) } }
     func windowDidResize(_ n: Notification) { placeButtons() }
     func windowDidBecomeKey(_ n: Notification) { placeButtons() }
-    func windowDidResignKey(_ n: Notification) { placeButtons(); Model.shared.recording = false; Model.shared.setDetecting(false) }
+    func windowDidResignKey(_ n: Notification) { placeButtons(); Model.shared.stopRecording(); Model.shared.setDetecting(false) }
     func windowDidExitFullScreen(_ n: Notification) { placeButtons() }
     func windowDidChangeOcclusionState(_ n: Notification) { Model.shared.windowShown = window?.occlusionState.contains(.visible) == true }
     func windowShouldClose(_ sender: NSWindow) -> Bool {

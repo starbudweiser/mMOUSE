@@ -46,14 +46,7 @@ struct Hint: View {
     var body: some View { Text(Socle.branded(text)).font(ui(12)).foregroundStyle(C.textMuted).fixedSize(horizontal: false, vertical: true) }
 }
 
-/// Bloc prévu par la maquette mais pas encore développé : grisé, avec le lot où il arrive.
-struct Soon: View {
-    let lot: Int
-    var body: some View {
-        Text(L.t("soon", lot)).font(ui(11, .semibold)).foregroundStyle(C.textMuted)
-            .padding(.horizontal, 8).padding(.vertical, 3).background(C.control, in: RoundedRectangle(cornerRadius: 4))
-    }
-}
+/// Élément montré mais non réglable : grisé.
 extension View {
     func pending() -> some View { opacity(0.4).disabled(true) }
 }
@@ -147,10 +140,11 @@ struct Pick: View {
     let value: String
     let items: [(String, () -> Void)]
     var width: CGFloat = 168
+    var later: (() -> [(String, () -> Void)])? = nil    // liste préparée seulement à l'ouverture
     var body: some View {
         Button {
             let menu = NSMenu()
-            for (title, action) in items {
+            for (title, action) in later?() ?? items {
                 let target = MenuAction(action)
                 let i = NSMenuItem(title: title, action: #selector(MenuAction.go), keyEquivalent: "")
                 i.target = target; i.representedObject = target; i.state = title == value ? .on : .off

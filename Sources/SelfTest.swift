@@ -134,10 +134,269 @@ enum SelfTest {
         check(Model.owner(.button(2), device: "", shown: "1111:0001") == "1111:0001" && Model.owner(.button(2), device: "2222:0002", shown: "1111:0001") == "2222:0002", "clic sans appareil : souris affichée")
         check(Model.owner(arrow, device: "", shown: "1111:0001").isEmpty, "touche sans appareil : ignorée")
 
+        failed += batch2(&total)
+        failed += tap(&total)
+
         let problems = L.problems()
         check(problems.isEmpty, "langues : \(problems.joined(separator: ", "))")
 
         print(failed == 0 ? "OK : \(total) essais, \(L.table.count) textes × 4 langues" : "\(failed) échec(s) sur \(total)")
         return failed == 0 ? 0 : 1
+    }
+}
+
+// MARK: Lots 2 à 4
+
+/// Fausse souris HID++ : répond comme une souris à résolution réglable, six commandes et une batterie.
+final class FakeLink: HIDPPLink {
+    var written: [[UInt8]] = []
+    var dpi = 1000, mode: UInt8 = 0
+    private let cids: [(Int, UInt8)] = [(0x50, 0x01), (0x52, 0x31), (0x53, 0x31), (0x56, 0x31), (0xC4, 0x31), (0xC3, 0x00)]
+    func request(feature: UInt8, function: UInt8, _ p: [UInt8]) -> [UInt8]? {
+        var r: [UInt8] = []
+        switch (feature, function) {
+        case (0, 0): r = [[0x2201: 1, 0x2121: 2, 0x1B04: 3, 0x1004: 4][Int(p[0]) << 8 | Int(p[1])] ?? 0]
+        case (1, 1): r = [0, 0x01, 0x90, 0xE0, 0x32, 0x0F, 0xA0, 0, 0]                     // 400 à 4000 par 50
+        case (1, 2): r = [0, UInt8(dpi >> 8), UInt8(dpi & 0xFF), 0x03, 0xE8]
+        case (1, 3): dpi = Int(p[1]) << 8 | Int(p[2]); written.append([1, 3] + p); r = p
+        case (2, 0): r = [8, 0x08]
+        case (2, 1): r = [mode]
+        case (2, 2): mode = p[0]; written.append([2, 2] + p); r = p
+        case (3, 0): r = [UInt8(cids.count)]
+        case (3, 1): let c = cids[Int(p[0])]; r = [0, UInt8(c.0), 0, 0, c.1, 0, 0, 0, 0]
+        case (3, 3): written.append([3, 3] + p); r = p
+        case (4, 1): r = [80, 8, 0, 0]
+        default: return nil
+        }
+        return r + [UInt8](repeating: 0, count: max(0, 16 - r.count))
+    }
+}
+
+extension SelfTest {
+    static func batch2(_ total: inout Int) -> Int {
+        var failed = 0, count = 0
+        defer { total += count }
+        func check(_ ok: Bool, _ name: String) { count += 1; if !ok { failed += 1; print("ÉCHEC : \(name)") } }
+        let back = ButtonAction(kind: .back), mission = ButtonAction(kind: .missionControl), mute = ButtonAction(kind: .mute)
+
+        // Emplacements et touches.
+        var p = Profile()
+        p.set("3", back); p.set("3", mission, .long); p.set("3", mute, modifiers: 0x100000)
+        check(p.assignment("3").short == back && p.assignment("3").long == mission && p.assignment("3", modifiers: 0x100000).short == mute, "déclencheurs et touches")
+        check(p.assignment("3", modifiers: 0x20000).short == back, "touches sans réglage : réglage simple")
+        p.clear("3"); check(p.buttons.isEmpty, "bouton effacé")
+        p.gestures.chords = [Chord(a: "3", b: "4", action: mission), Chord(a: "2", b: "1")]
+        check(p.assignment("4").chords == ["3": mission] && p.assignment("2").chords.isEmpty && p.assignment("5").neutral, "combinaisons actives seulement")
+        p.comfort.dragScroll = true
+        check(p.assignment("2").dragScroll && !p.assignment("3").dragScroll, "pointeur en défilement sur son bouton")
+
+        // Profils : souris, puis appli, puis écran ou souris précise.
+        var c = Config()
+        c.general.buttons = ["3": back]
+        var mouse = c.general; mouse.buttons["3"] = mission; c.mice["1111:0001"] = mouse
+        check(Profiles.effective(c, .init(device: "1111:0001")).action("3") == mission && Profiles.effective(c, .init(device: "2222:0002")).action("3") == back, "profil de souris")
+        c.apps = [AppProfile(app: "a.b", name: "A", screen: "Écran 2", rules: Rules(shift: .zoom)),
+                  AppProfile(app: "a.b", name: "A", rules: Rules(shift: .fast, command: .zoom, buttons: ["3": mute]))]
+        let here = Profiles.effective(c, .init(device: "1111:0001", app: "a.b", screen: "Écran 2"))
+        check(here.action("3") == mute && here.scroll.shift == .zoom && here.scroll.command == .zoom, "l'écran l'emporte sur l'appli")
+        check(Profiles.effective(c, .init(device: "1111:0001", app: "autre")).action("3") == mission, "autre appli : profil de la souris")
+        c.apps[1].enabled = false
+        check(Profiles.effective(c, .init(device: "1111:0001", app: "a.b")).action("3") == mission, "profil désactivé")
+        check(c.apps[1].rules.count == 3, "nombre de règles")
+        c.hardware["046D:B031"] = Hardware(dpi: 1600, controls: ["00C4": ButtonAction(kind: .nextDPI)])
+        check(Config.decode(c.encoded()) == c, "aller-retour avec profils")
+        let old = Data(#"{"version":1,"general":{},"mice":{"1:2":{"buttons":{}}},"apps":[{"app":"x","rules":{"vertical":{"mode":"lines"}}}]}"#.utf8)
+        let decoded = Config.decode(old)
+        check(decoded?.mice["1:2"]?.comfort == Comfort() && decoded?.apps.first?.rules.vertical?.pixels == 40 && decoded?.apps.first?.enabled == true, "champs absents dans les profils")
+
+        // Appuis.
+        var m = Machine()
+        check(m.down("3", Assignment()).swallow == false && m.up("3").swallow == false, "appui neutre intact")
+        let simple = Assignment(short: back)
+        var r = m.down("3", simple)
+        check(r.swallow && r.effects == [.run(back)] && m.up("3").effects.isEmpty, "action immédiate")
+
+        let long = Assignment(short: back, long: mission)
+        r = m.down("3", long)
+        guard case let .later(_, token, _)? = r.effects.first else { check(false, "minuterie d'appui long"); return failed }
+        check(m.fire("3", token) == [.run(mission)] && m.up("3").effects.isEmpty, "appui long")
+        r = m.down("3", long)
+        check(m.up("3").effects == [.run(back)], "appui court d'un bouton à appui long")
+        if case let .later(_, t, _)? = r.effects.first { check(m.fire("3", t).isEmpty, "minuterie périmée") }
+        check(m.down("3", Assignment(long: mission)).swallow && m.up("3").effects == [.click("3")], "court d'origine rejoué")
+
+        let double = Assignment(short: back, double: mute)
+        _ = m.down("3", double)
+        var u = m.up("3")
+        check(u.effects.count == 1, "attente du second clic")
+        r = m.down("3", double)
+        check(r.effects == [.run(mute)] && m.up("3").effects.isEmpty, "double clic")
+        _ = m.down("3", double); u = m.up("3")
+        if case let .later(_, t, _)? = u.effects.first { check(m.fire("3", t) == [.run(back)], "clic seul après le délai") } else { check(false, "délai du double clic") }
+
+        let held = Assignment(hold: mute)
+        check(m.down("3", held).effects == [.holdDown(mute)] && m.up("3").effects == [.holdUp(mute)], "maintenu")
+
+        let first = Assignment(short: back, chords: ["4": mission])
+        _ = m.down("3", first)
+        r = m.down("4", Assignment())
+        check(r.swallow && r.effects == [.run(mission)] && m.up("4").swallow && m.up("3").effects.isEmpty, "combinaison")
+
+        let drag = Assignment(drag: [.up: mission], distance: 50)
+        _ = m.down("2", drag)
+        check(m.move(0, -20).effects.isEmpty, "glissement trop court")
+        check(m.move(0, -40).effects.map(\.effect) == [.run(mission)] && m.up("2").effects.isEmpty, "glissé vers le haut")
+        _ = m.down("2", drag)
+        check(m.up("2").effects == [.click("2")], "clic sans glisser")
+
+        _ = m.down("2", long)
+        var moved = m.move(10, 0)
+        check(moved.swallow && moved.effects.isEmpty, "action prévue : le glissement ne rend rien")
+        _ = m.up("2")
+        _ = m.down("2", Assignment(long: mission))
+        moved = m.move(10, 0)
+        check(moved.effects.map(\.effect) == [.press("2")] && m.up("2").swallow == false, "glisser rend le bouton à l'appli")
+
+        _ = m.down("3", Assignment(short: back, wheel: .volume))
+        check(m.wheel(1)?.effect == .wheel(.volume, 1) && m.wheel(-1)?.effect == .wheel(.volume, -1) && m.up("3").effects.isEmpty, "bouton maintenu et molette")
+        check(m.wheel(1) == nil, "molette seule")
+
+        _ = m.down("2", Assignment(dragScroll: true))
+        check(m.move(0, 12).effects.map(\.effect) == [.scroll(0, 12)] && m.move(3, 1).effects.map(\.effect) == [.scroll(3, 1)] && m.up("2").swallow, "pointeur en défilement")
+        _ = m.down("3", held)
+        check(m.reset() == [.holdUp(mute)] && !m.busy, "arrêt : tout est relâché")
+
+        // Glissade.
+        var smooth = Smoother()
+        smooth.add(1, at: 0, Smooth())
+        var sum = 0.0, frames = 0
+        while !smooth.idle && frames < 600 { sum += smooth.step(1.0 / 120); frames += 1 }
+        check(abs(sum - Smoother.tickPixels * 1.2) < 0.001 && frames > 5 && frames < 240, "glissade : distance exacte (\(frames) images)")
+        smooth.add(1, at: 1, Smooth()); _ = smooth.step(0.008); smooth.add(-1, at: 1.01, Smooth())
+        check(smooth.step(0.008) < 0, "changement de sens immédiat")
+        var s = ScrollSettings(); s.vertical.mode = .smooth; s.vertical.reverse = true
+        check(Engine.scroll(v: 2, h: 0, modifiers: WheelModifiers(), settings: s) == .smooth(v: -2, h: 0, clearFlag: nil), "défilement fluide")
+
+        // LinearMouse.
+        let lm = Data(##"""
+        {"schemes":[
+          {"if":{"device":{"vendorID":"0x46d","productID":"0xb030","category":"mouse"}},
+           "pointer":{"hardwareDPI":1200},"buttons":{"clickDebouncing":{"timeout":50,"buttons":[0]},
+             "mappings":[{"button":3,"action":"mouse.button.back"},{"trigger":{"input":{"button":4},"modifiers":["command"]},"outcomes":{"longPress":"appExpose","shortPress":{"run":"rm -rf x"}}}]},
+           "scrolling":{"reverse":{"vertical":true},"distance":"3","smoothed":{"vertical":{"enabled":true,"response":1,"speed":1.2,"acceleration":1.1,"inertia":0.74,"bouncing":true}}}},
+          {"if":{"device":{"vendorID":1133,"productID":45104},"app":"com.apple.finder"},"pointer":{"disableAcceleration":true},"logitech":{"highResolutionWheel":false}},
+          {"if":{"device":{"category":"trackpad"}},"scrolling":{"reverse":true}}
+        ]}
+        """##.utf8)
+        let result = LinearImport.read(lm, into: Config(), appName: { _ in "Finder" })
+        let mp = result?.config.mice["046D:B030"]
+        check(mp?.scroll.vertical.mode == .smooth && mp?.scroll.vertical.reverse == true && mp?.scroll.vertical.smooth.inertia == 0.74 && mp?.scroll.horizontal.mode == .lines, "import : défilement")
+        check(mp?.buttons["3"]?.kind == .back && mp?.buttons["4@1048576#long"]?.kind == .appExpose && mp?.buttons["4@1048576"] == nil, "import : boutons, sans commande shell")
+        check(mp?.comfort.debounceMs == 50 && result?.config.hardware["046D:B030"]?.dpi == 1200 && result?.config.hardware["046D:B030"]?.hiRes == false, "import : confort et matériel")
+        check(result?.config.apps.first?.mouse == "046D:B030" && result?.config.apps.first?.rules.pointer?.disableAcceleration == true && result?.config.general == Profile(), "import : profil d'appli")
+        check(result?.skipped.contains("run") == true && LinearImport.read(Data("{}".utf8), into: Config()) == nil, "import : refus")
+        check(Actions.command(for: "/x/a.applescript").0 == "/usr/bin/osascript" && Actions.command(for: "/x/a.sh").0 == "/bin/zsh", "lanceur de script")
+
+        // Logitech.
+        check(LogiMouse.resolutions([0x01, 0x90, 0xE0, 0x64, 0x02, 0xBC, 0, 0]) == [400, 500, 600, 700] && LogiMouse.resolutions([0x03, 0x20, 0x06, 0x40]) == [800, 1600], "liste des résolutions")
+        check(LogiMouse.pressed([0, 0x53, 0, 0xC4, 0, 0, 0, 0]) == [0x53, 0xC4], "commandes enfoncées")
+        check(LogiMouse.next(after: 1000, accepted: [400, 4000]) == 1200 && LogiMouse.next(after: 4000, accepted: [400, 4000]) == 800 && LogiMouse.closest(1620, in: [800, 1600, 2400]) == 1600, "paliers")
+        let link = FakeLink(), logi = LogiMouse(link)
+        let state = logi.read()
+        check(state.resolutions.first == 400 && state.resolutions.last == 4000 && state.dpi == 1000 && state.battery == 80, "lecture de la souris")
+        check(state.hasWheel && state.canInvert && state.controls == [0x52, 0x53, 0x56, 0xC4], "commandes confiables")
+        check(link.written.isEmpty, "la lecture n'écrit rien")
+        logi.setResolution(1600); logi.setWheel(hiRes: true, invert: nil); logi.setWheel(hiRes: nil, invert: nil)
+        check(link.dpi == 1600 && link.mode == 0x02 && link.written.count == 2, "écriture de la résolution et de la molette")
+        logi.divert([0xC4]); logi.divert([0xC4]); logi.divert([])
+        check(link.written.suffix(2).map { Array($0.prefix(5)) } == [[3, 3, 0, 0xC4, 0x03], [3, 3, 0, 0xC4, 0x02]], "bouton confié puis rendu")
+        return failed
+    }
+}
+
+/// Événements recueillis pendant les essais de l'interception.
+final class Sent: @unchecked Sendable {
+    private let lock = NSLock()
+    private var events: [CGEvent] = []
+    func add(_ e: CGEvent) { lock.withLock { events.append(e) } }
+    func take() -> [CGEvent] { lock.withLock { let e = events; events = []; return e } }
+}
+
+extension SelfTest {
+    /// L'interception entière, avec des événements fabriqués : rien n'est envoyé au Mac.
+    static func tap(_ total: inout Int) -> Int {
+        var failed = 0, count = 0
+        defer { total += count }
+        func check(_ ok: Bool, _ name: String) { count += 1; if !ok { failed += 1; print("ÉCHEC : \(name)") } }
+        let sent = Sent()
+        Actions.sink = { sent.add($0) }
+        defer { Actions.sink = nil }
+        let tap = EventTap.shared
+        func wait(_ s: Double = 0.05) { RunLoop.current.run(until: Date().addingTimeInterval(s)) }
+        func mouse(_ type: CGEventType, _ n: Int, dx: Int = 0) -> Bool {
+            let e = CGEvent(mouseEventSource: nil, mouseType: type, mouseCursorPosition: CGPoint(x: 10, y: 10), mouseButton: n == 0 ? .left : n == 1 ? .right : .center)!
+            e.setIntegerValueField(.mouseEventButtonNumber, value: Int64(n))
+            e.setIntegerValueField(.mouseEventDeltaX, value: Int64(dx))
+            e.flags = []
+            return tap.handle(type, e) == nil
+        }
+        let z = ButtonAction(kind: .keystroke, keyCode: 6), x = ButtonAction(kind: .keystroke, keyCode: 7)
+        func keys() -> [Int] { sent.take().filter { $0.type == .keyDown }.map { Int($0.getIntegerValueField(.keyboardEventKeycode)) } }
+        var c = Config()
+        func apply() { tap.update(c, Surroundings(fallback: "1111:0001"), engaged: true); _ = sent.take() }
+
+        apply()
+        check(!mouse(.otherMouseDown, 3) && !mouse(.otherMouseUp, 3), "sans réglage : clic intact")
+
+        c.general.set("3", z); apply()
+        check(mouse(.otherMouseDown, 3), "appui réaffecté avalé"); wait()
+        check(keys() == [6] && mouse(.otherMouseUp, 3), "action exécutée, relâchement avalé")
+
+        c.general.set("3", x, .long); apply()
+        check(mouse(.otherMouseDown, 3) && mouse(.otherMouseUp, 3), "appui court avec appui long"); wait()
+        check(keys() == [6], "action courte au relâchement")
+        check(mouse(.otherMouseDown, 3), "appui long avalé"); wait(Machine.longDelay + 0.15)
+        check(keys() == [7] && mouse(.otherMouseUp, 3), "action longue après le délai"); wait()
+        check(keys().isEmpty, "pas d'action courte en plus")
+
+        c = Config(); c.general.set("2", x, .long); apply()
+        check(mouse(.otherMouseDown, 2), "molette retenue")
+        check(mouse(.otherMouseDragged, 2, dx: 20), "premier glissement retenu")
+        check(sent.take().map(\.type) == [.otherMouseDown], "appui rendu à l'appli")
+        check(!mouse(.otherMouseDragged, 2, dx: 5) && !mouse(.otherMouseUp, 2), "la suite du glissement passe")
+
+        c = Config(); c.general.set("2", x, .long); apply()
+        _ = mouse(.otherMouseDown, 2); _ = mouse(.otherMouseUp, 2); wait()
+        check(sent.take().map(\.type) == [.otherMouseDown, .otherMouseUp], "clic d'origine rejoué")
+
+        c = Config(); c.general.gestures.chords = [Chord(a: "3", b: "4", action: x)]; apply()
+        check(mouse(.otherMouseDown, 3) && mouse(.otherMouseDown, 4), "deux boutons avalés"); wait()
+        check(keys() == [7] && mouse(.otherMouseUp, 4) && mouse(.otherMouseUp, 3), "combinaison exécutée une fois")
+
+        c = Config(); c.general.gestures.drag = ["2": ["right": x]]; apply()
+        _ = mouse(.otherMouseDown, 2); _ = mouse(.otherMouseDragged, 2, dx: 80); wait()
+        check(keys() == [7] && mouse(.otherMouseUp, 2), "maintenir et glisser")
+
+        c = Config(); c.general.set("3", ButtonAction(kind: .keystroke, keyCode: 56), .hold); apply()
+        _ = mouse(.otherMouseDown, 3)
+        check(!sent.take().isEmpty, "maintenu : touche enfoncée")
+        _ = mouse(.otherMouseUp, 3)
+        check(!sent.take().isEmpty, "maintenu : touche relâchée")
+
+        c = Config(); c.general.comfort.debounce = true; c.general.comfort.debounceMs = 60; apply()
+        check(!mouse(.leftMouseDown, 0) && !mouse(.leftMouseUp, 0), "premier clic gauche intact")
+        check(mouse(.leftMouseDown, 0) && mouse(.leftMouseUp, 0), "rebond avalé")
+        wait(0.1)
+        check(!mouse(.leftMouseDown, 0) && !mouse(.leftMouseUp, 0), "clic suivant intact")
+
+        c = Config(); c.general.scroll.vertical.mode = .smooth; apply()
+        let notch = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 1, wheel2: 0, wheel3: 0)!
+        check(tap.handle(.scrollWheel, notch) == nil, "cran fluide avalé"); wait(0.6)
+        let glide = sent.take()
+        let travelled = glide.reduce(0) { $0 + Int($1.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)) }
+        check(glide.count > 5 && travelled > 40 && travelled < 55, "cran rejoué en douceur (\(glide.count) pas, \(travelled) px)")
+
+        tap.update(Config(), Surroundings(), engaged: false)
+        return failed
     }
 }

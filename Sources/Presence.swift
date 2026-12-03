@@ -61,7 +61,8 @@ final class Presence: NSObject {
         add(L.t(m.suspended ? "menu.resume" : "menu.suspend"), { self.m.suspended.toggle() }, key: "m", mods: [.control, .option, .command])
         menu.addItem(.separator())
         if let d = m.mice.first(where: \.connected) { add(d.name + (d.battery.map { " · \($0) %" } ?? ""), nil) }
-        add(L.t("menu.profile", L.t("side.allApps")), nil)
+        let here = Profiles.Context(device: m.deviceKey, app: m.frontApp)
+        add(L.t("menu.profile", Profiles.matching(m.config, here).last?.name ?? L.t("side.allApps")), nil)
         if m.logi.installed {
             let parent = add(L.t(m.logi.running ? "logi.running" : "logi.blocked"), {})
             let sub = NSMenu(); sub.autoenablesItems = false; parent.submenu = sub

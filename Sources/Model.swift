@@ -3,7 +3,7 @@ import AppKit
 import IOKit.hid
 import SwiftUI
 
-enum Tab: Int, CaseIterable { case overview, buttons, scroll, pointer, gestures }
+enum Tab: Int, CaseIterable { case overview, buttons, scroll, pointer, gestures, logitech }
 enum LogiPrompt { case none, block }
 
 struct LogLine: Identifiable { let id = UUID(); let source: String; let result: String }
@@ -30,9 +30,16 @@ final class Model: ObservableObject {
     @Published var prompt = LogiPrompt.none
     @Published var log: [LogLine] = []
     @Published var selected = Signal.button(3)
+    @Published var trigger = Trigger.short             // déclencheur réglé dans l'éditeur
+    @Published var combo: UInt64 = 0                   // « Avec les touches » ⌃ ⌥ ⇧ ⌘
+    @Published var gestureButton = 0                   // bouton choisi dans « Maintenir et glisser »
+    @Published var appSelection: String?               // profil d'appli ouvert ; nil : la souris
+    @Published var frontApp = ""
+    @Published var hardwareState: [String: LogiMouseState] = [:]   // souris Logitech ouvertes
     @Published var detecting = false
     @Published var detected = 0                        // commandes apprises pendant la détection en cours
     @Published var recording = false
+    var onRecord: ((ButtonAction) -> Void)?            // destinataire de la combinaison en cours de saisie
     @Published var serviceInstalled = false
     @Published var systemSpeed = 0.69
 
@@ -42,9 +49,13 @@ final class Model: ObservableObject {
     private var timer: Timer?
     private var ticks = 0
 
+    /// Réglages de la souris affichée, pour toutes les applis.
     var profile: Profile {
-        get { config.general }
-        set { config.general = newValue }
+        get { Profiles.base(config, deviceKey) }
+        set {
+            guard newValue != profile else { return }
+            if deviceKey.isEmpty || deviceKey == "—" { config.general = newValue } else { config.mice[deviceKey] = newValue }
+        }
     }
     var current: Mouse? { mice.first { $0.name == selection } ?? mice.first }
     var active: Bool { config.app.setupDone && !suspended }
@@ -54,9 +65,18 @@ final class Model: ObservableObject {
         refresh(); scanBluetooth()
         EventTap.shared.onEvent = { e in MainActor.assumeIsolated { Model.shared.record(e) } }
         EventTap.shared.onLearn = { s, d in MainActor.assumeIsolated { Model.shared.learn(s, from: d) } }
+        LogiHub.shared.onState = { id, state in DispatchQueue.main.async { Model.shared.logitech(id, state) } }
+        LogiHub.shared.onButton = { id, cid in DispatchQueue.main.async { Model.shared.logitechButton(id, cid) } }
+        Actions.onNextDPI = { DispatchQueue.main.async { Model.shared.nextResolution(Model.shared.deviceKey) } }
         HIDListener.shared.onSignal = { s, d in Model.shared.direct(s, from: d) }
+        frontApp = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
         applyEngine()
         if preview { return }
+        let center = NSWorkspace.shared.notificationCenter
+        center.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { n in
+            let app = (n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier ?? ""
+            MainActor.assumeIsolated { Model.shared.frontApp = app; Model.shared.applyEngine() }
+        }
         timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { _ in MainActor.assumeIsolated { Model.shared.tick() } }
     }
 
@@ -76,7 +96,7 @@ final class Model: ObservableObject {
         let list = Bluetooth.merge(live: services.map(\.mouse), paired: paired)
         if list != mice { mice = list }
         if !mice.contains(where: { $0.name == selection }) { selection = mice.first?.name ?? "" }
-        if !config.general.pointer.custom, let v = HIDServices.shared.currentSpeed(), v != systemSpeed { systemSpeed = v }
+        if !profile.pointer.custom, let v = HIDServices.shared.currentSpeed(), v != systemSpeed { systemSpeed = v }
         if !preview { let s = ServiceAgent.isInstalled; if s != serviceInstalled { serviceInstalled = s } }
         if ticks % 2 == 0 { refreshLogi() }
     }
@@ -93,16 +113,43 @@ final class Model: ObservableObject {
         }
     }
 
+    private var surroundings: Surroundings {
+        var around = Surroundings()
+        around.app = frontApp
+        around.devices = senders
+        let connected = mice.filter(\.connected)
+        around.fallback = connected.count == 1 ? connected[0].identifier : deviceKey
+        around.screens = NSScreen.screens.map { screen in
+            let id = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID ?? 0
+            return (CGDisplayBounds(id), screen.localizedName)
+        }
+        return around
+    }
+
+    /// Réglage en vigueur pour une souris, là où se trouve le pointeur.
+    func effective(_ device: String) -> Profile {
+        let around = surroundings
+        let point = CGEvent(source: nil)?.location ?? .zero
+        return Profiles.effective(config, Profiles.Context(device: device, app: around.app, screen: around.screen(at: point)))
+    }
+
     func applyEngine() {
         guard !preview else { return }
-        EventTap.shared.update(config.general, devices: senders)
+        EventTap.shared.update(config, surroundings, engaged: active)
         // Dessin à l'écran : les touches envoyées par la souris sont lues pour allumer leur repère.
         EventTap.shared.setWatching(windowShown && !showSettings && (tab == .overview || tab == .buttons))
         if (active || detecting) && trusted { EventTap.shared.start() } else { EventTap.shared.stop() }
         // Lecture directe des souris : pendant une détection, ou si une de leurs commandes ignorées par macOS est réaffectée.
-        let direct = config.general.buttons.keys.filter { $0.contains("|consumer:") }.map { String($0.prefix(while: { $0 != "|" })) }
+        let all = Profiles.every(config)
+        let direct = all.flatMap { $0.buttons.keys }.filter { $0.contains("|consumer:") }.map { String($0.prefix(while: { $0 != "|" })) }
         HIDListener.shared.watch(detecting ? Set(senders.values) : active ? Set(direct) : [])
-        HIDServices.shared.applyPointer(active ? config.general.pointer : nil)
+        // Avec plusieurs souris, on note laquelle vient de cliquer : un clic ne le dit pas lui-même.
+        HIDListener.shared.track(active && Set(senders.values).count > 1 && !config.mice.isEmpty)
+        HIDServices.shared.applyPointer(active ? { self.effective($0).pointer } : nil)
+        FocusFollow.shared.set(active && trusted && all.contains(where: \.comfort.focusFollows) && effective(surroundings.fallback).comfort.focusFollows)
+        if active { LogiHub.shared.sync(mice: Set(mice.filter(\.connected).map(\.identifier)), settings: config.hardware) }
+        else { LogiHub.shared.release() }
+        if ticks % 60 == 59 { LogiHub.shared.refreshBattery() }
     }
 
     private func changed(from old: Config) {
@@ -162,6 +209,8 @@ final class Model: ObservableObject {
         guard !preview else { return }
         EventTap.shared.stop()
         HIDServices.shared.applyPointer(nil)
+        FocusFollow.shared.set(false)
+        LogiHub.shared.release()
         if LogiBlocker.state().blockedByUs { LogiBlocker.unblock() }
     }
 
@@ -173,6 +222,7 @@ final class Model: ObservableObject {
         case let .seen(s): lightUp(s); return
         case let .control(s, a):
             lightUp(s)
+            if recording { return }
             line = LogLine(source: label(s), result: a.kind == .original ? L.t("act.original") : actionName(a))
         case let .scroll(v, h, pixels):
             let value = v != 0 ? v : h
@@ -190,8 +240,15 @@ final class Model: ObservableObject {
 
     /// Commande ouverte dans l'éditeur : celle choisie, ou la première de la liste si elle n'en fait pas partie.
     var edited: Signal { controls.contains(selected) ? selected : controls.first ?? selected }
-    func action(_ s: Signal) -> ButtonAction { profile.action(s.actionKey(deviceKey)) }
-    func setAction(_ s: Signal, _ a: ButtonAction) { profile.set(s.actionKey(deviceKey), a) }
+    func action(_ s: Signal, _ trigger: Trigger = .short, modifiers: UInt64 = 0) -> ButtonAction { profile.action(s.actionKey(deviceKey), trigger, modifiers: modifiers) }
+    func setAction(_ s: Signal, _ a: ButtonAction, _ trigger: Trigger = .short, modifiers: UInt64 = 0) { profile.set(s.actionKey(deviceKey), a, trigger, modifiers: modifiers) }
+    /// Action réglée dans l'éditeur (déclencheur et touches choisis).
+    var editorAction: ButtonAction { action(edited, trigger, modifiers: combo) }
+    func setEditorAction(_ a: ButtonAction) { setAction(edited, a, trigger, modifiers: combo) }
+
+    /// Attend la prochaine combinaison de touches et la donne à `receive`.
+    func recordKeys(_ receive: @escaping (ButtonAction) -> Void) { onRecord = receive; recording = true }
+    func stopRecording() { recording = false; onRecord = nil }
 
     /// Un clic sans appareil connu revient à la souris affichée.
     nonisolated static func owner(_ signal: Signal, device: String, shown: String) -> String {
@@ -210,13 +267,13 @@ final class Model: ObservableObject {
     func direct(_ signal: Signal, from device: String) {
         if detecting { learn(signal, from: device); return }
         guard active, trusted else { return }
-        let a = profile.action(signal.actionKey(device))
+        let a = effective(device).action(signal.actionKey(device))
         record(.control(signal, a))
         Actions.run(a, at: CGEvent(source: nil)?.location ?? .zero)
     }
 
     func forget(_ signal: Signal) {
-        profile.set(signal.actionKey(deviceKey), ButtonAction())
+        profile.clear(signal.actionKey(deviceKey))
         editLayout { $0.places?[signal.id] = nil; $0.names?[signal.id] = nil }
         config.devices[deviceKey]?.removeAll { $0 == signal }
         selected = controls.first ?? .button(2)
@@ -301,11 +358,78 @@ final class Model: ObservableObject {
         applyEngine()
     }
 
+    // MARK: Souris Logitech
+
+    func logitech(_ id: String, _ state: LogiMouseState?) {
+        hardwareState[id] = state
+        guard let state else { return }
+        LowBattery.check(id, name: mice.first { $0.identifier == id }?.name ?? id, level: state.battery, wanted: config.hardware[id]?.warnLow ?? true)
+    }
+    func logitechButton(_ id: String, _ cid: Int) {
+        guard active, let a = config.hardware[id]?.controls[String(format: "%04X", cid)] else { return }
+        log.insert(LogLine(source: logiControlName(cid), result: a.kind == .nextDPI ? L.t("act.nextDPI") : actionName(a)), at: 0)
+        if log.count > 7 { log.removeLast() }
+        if a.kind == .nextDPI { nextResolution(id) } else { Actions.run(a, at: CGEvent(source: nil)?.location ?? .zero) }
+    }
+    func nextResolution(_ id: String) {
+        guard let state = hardwareState[id] else { return }
+        var s = config.hardware[id] ?? Hardware()
+        s.dpi = LogiMouse.next(after: s.dpi ?? state.dpi ?? 0, accepted: state.resolutions)
+        config.hardware[id] = s
+    }
+
+    // MARK: Gestes
+
+    /// Commandes qu'on peut maintenir : la molette, les boutons du pouce et les autres commandes détectées.
+    var holdable: [Signal] { controls.filter { $0 != .button(1) && $0.kind != .pan && $0.kind != .consumer } }
+    var gestureSignal: Signal? { holdable.indices.contains(gestureButton) ? holdable[gestureButton] : holdable.first }
+
+    func setDrag(_ s: Signal, _ way: Direction, _ a: ButtonAction) {
+        var all = profile.gestures.drag[s.actionKey(deviceKey)] ?? [:]
+        all[way.rawValue] = a.kind == .none || a.kind == .original ? nil : a
+        profile.gestures.drag[s.actionKey(deviceKey)] = all.isEmpty ? nil : all
+    }
+    func setWheel(_ s: Signal, _ g: WheelGesture) { profile.gestures.wheel[s.actionKey(deviceKey)] = g == .none ? nil : g }
+
+    /// Combinaisons affichées : les deux habituelles, puis celles qu'on a ajoutées.
+    var chordRows: [Chord] {
+        var rows = [Chord(a: "3", b: "4"), Chord(a: "2", b: "1")]
+        for c in profile.gestures.chords {
+            if let i = rows.firstIndex(where: { $0.joins(c.a, c.b) }) { rows[i] = c } else { rows.append(c) }
+        }
+        return rows
+    }
+    func setChord(_ chord: Chord) {
+        var all = profile.gestures.chords.filter { !$0.joins(chord.a, chord.b) }
+        if chord.action.kind != .none { all.append(chord) }
+        profile.gestures.chords = all
+    }
+
+    // MARK: Profils d'appli
+
+    var appProfile: AppProfile? { config.apps.first { $0.id == appSelection } }
+    func editApp(_ change: (inout AppProfile) -> Void) {
+        guard let i = config.apps.firstIndex(where: { $0.id == appSelection }) else { return }
+        var p = config.apps[i]
+        change(&p)
+        // Un seul profil par appli, souris et écran.
+        guard !config.apps.indices.contains(where: { $0 != i && config.apps[$0].id == p.id }) else { return }
+        config.apps[i] = p
+        appSelection = p.id
+    }
+    func addApp(_ app: String, name: String) {
+        if !config.apps.contains(where: { $0.app == app }) { config.apps.append(AppProfile(app: app, name: name)) }
+        openApp(config.apps.first { $0.app == app }?.id)
+    }
+    func openApp(_ id: String?) { setDetecting(false); stopRecording(); showSettings = false; appSelection = id }
+    func removeApp() { config.apps.removeAll { $0.id == appSelection }; appSelection = nil }
+
     func importConfig(from url: URL) -> Bool {
         guard let d = try? Data(contentsOf: url), var c = Config.decode(d) else { return false }
         // L'import ne déclenche ni blocage ni installation : les choix propres à ce Mac restent.
         c.app.setupDone = config.app.setupDone; c.app.logiWhen = config.app.logiWhen
         config = c
+        appSelection = nil
         return true
     }
 }

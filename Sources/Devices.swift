@@ -54,14 +54,14 @@ final class HIDServices: @unchecked Sendable {
 
     private static let keys = ["HIDMouseAcceleration", "HIDPointerResolution", "HIDUseLinearScalingMouseAcceleration"]
 
-    /// Applique le réglage à chaque souris, ou rend les valeurs d'origine quand `settings` est nul.
-    func applyPointer(_ settings: PointerSettings?) {
+    /// Applique à chaque souris son réglage, ou rend les valeurs d'origine quand `settings` est nul.
+    @MainActor func applyPointer(_ settings: ((String) -> PointerSettings)?) {
         let defaults = UserDefaults.standard
         let list = mice()
         defer { withExtendedLifetime(list) {} }
         for s in list {
             let saveKey = "pointer.original." + s.id
-            if let p = settings, p.custom {
+            if let p = settings?(s.mouse.identifier), p.custom {
                 if defaults.dictionary(forKey: saveKey) == nil {
                     var original: [String: Int] = [:]
                     for k in Self.keys { if let v = value(s.ref, k) as? Int { original[k] = v } }
