@@ -13,7 +13,7 @@ DEST="${MMOUSE_INSTALL_DIR:-$HOME/Applications/Applications Personnelles}"
 
 # fichiers communs : Socle et mise à jour automatique, recopiés à chaque build
 for f in Socle.swift TitleBand.swift InterfaceZoom.swift; do [ -f "$TOOLS/DESIGN/Socle/swift/$f" ] && cp "$TOOLS/DESIGN/Socle/swift/$f" Sources/$f; done
-for f in Updater.swift UpdaterView.swift; do [ -f "$TOOLS/MAC/_tools/shared/$f" ] && cp "$TOOLS/MAC/_tools/shared/$f" Sources/$f; done
+for f in Updater.swift UpdaterView.swift; do [ -f "/Volumes/OWC 6To/TAF/DEV/_TOOLS/shared/$f" ] && cp "/Volumes/OWC 6To/TAF/DEV/_TOOLS/shared/$f" Sources/$f; done
 # dépôt public : aucune mention personnelle dans les fichiers communs recopiés
 sed -i '' -e "s/St.phan/l'auteur/g" Sources/Socle.swift Sources/TitleBand.swift Sources/InterfaceZoom.swift Sources/Updater.swift Sources/UpdaterView.swift
 [ -f assets/mMOUSE.icns ] || ./assets/make_icon.sh
@@ -33,7 +33,7 @@ cp -R Resources/fonts "$APP/Contents/Resources/"
 for l in Resources/*.lproj; do cp -R "$l" "$APP/Contents/Resources/"; done
 rm -rf build
 
-SIGN="$TOOLS/MAC/_tools/sign_app.sh"
+SIGN="/Volumes/OWC 6To/TAF/DEV/_TOOLS/sign_app.sh"
 if [ -x "$SIGN" ]; then "$SIGN" "$APP"; else codesign --force --deep -s - "$APP"; fi
 echo "OK : $APP"
 
