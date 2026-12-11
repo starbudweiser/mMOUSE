@@ -346,8 +346,11 @@ extension SelfTest {
 final class Sent: @unchecked Sendable {
     private let lock = NSLock()
     private var events: [CGEvent] = []
-    func add(_ e: CGEvent) { lock.withLock { events.append(e) } }
-    func take() -> [CGEvent] { lock.withLock { let e = events; events = []; return e } }
+    private var times: [Double] = []
+    func add(_ e: CGEvent) { lock.withLock { events.append(e); times.append(Double(DispatchTime.now().uptimeNanoseconds) / 1e9) } }
+    func take() -> [CGEvent] { lock.withLock { let e = events; events = []; times = []; return e } }
+    /// Événements et heure de réception de chacun (secondes).
+    func takeTimed() -> [(event: CGEvent, time: Double)] { lock.withLock { let r = Array(zip(events, times)); events = []; times = []; return r.map { (event: $0.0, time: $0.1) } } }
 }
 
 extension SelfTest {
@@ -423,6 +426,38 @@ extension SelfTest {
         let glide = sent.take()
         let travelled = glide.reduce(0) { $0 + Int($1.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)) }
         check(glide.count > 5 && travelled > 40 && travelled < 55, "cran rejoué en douceur (\(glide.count) pas, \(travelled) px)")
+
+        // Rafales à toutes les cadences : chaque rafale doit se voir tout de suite, sans temps mort, jusqu'au bout.
+        let verbose = ProcessInfo.processInfo.environment["MMOUSE_STRESS"] != nil
+        for (round, gap) in [0.02, 0.06, 0.12, 0.035].enumerated() {
+            let n = round % 2 == 0 ? 10 : 4, down = round % 3 != 2
+            _ = sent.take()
+            let start = Double(DispatchTime.now().uptimeNanoseconds) / 1e9
+            for _ in 0..<n {
+                let e = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: down ? 1 : -1, wheel2: 0, wheel3: 0)!
+                _ = tap.handle(.scrollWheel, e); wait(gap)
+            }
+            wait(0.7)
+            let frames = sent.takeTimed().filter { $0.event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) != 0 }
+            let moved = frames.reduce(0) { $0 + Int($1.event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)) }
+            let first = frames.first.map { $0.time - start } ?? 9
+            let holes = zip(frames, frames.dropFirst()).map { $1.time - $0.time }.max() ?? 0
+            if verbose { print("rafale \(round) : \(n) crans toutes les \(Int(gap * 1000)) ms → \(frames.count) pas, \(moved) px, premier pas après \(Int(first * 1000)) ms, plus long trou \(Int(holes * 1000)) ms") }
+            check(abs(moved) >= n * 40 && (moved > 0) == down, "rafale \(round) : \(moved) px pour \(n) crans")
+            check(first < 0.08, "rafale \(round) : premier pas après \(Int(first * 1000)) ms")
+            check(holes < 0.12, "rafale \(round) : trou de \(Int(holes * 1000)) ms")
+        }
+
+        // Le rebond élastique vient des phases de défilement : sans elles, la molette ne rebondit pas au bord d'une page.
+        func phases(bounce: Bool) -> Set<Int64> {
+            c = Config(); c.general.scroll.vertical.mode = .smooth; c.general.scroll.vertical.noBounce = !bounce; apply(); _ = sent.take()
+            let e = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 1, wheel2: 0, wheel3: 0)!
+            _ = tap.handle(.scrollWheel, e); wait(0.6)
+            return Set(sent.take().map { $0.getIntegerValueField(CGEventField(rawValue: 99)!) })
+        }
+        check(Config().general.scroll.vertical.noBounce, "défilement fluide sans rebond par défaut")
+        check(phases(bounce: false) == [0], "sans rebond : aucune phase")
+        check(phases(bounce: true).isSuperset(of: [1, 4]), "avec rebond : début et fin de geste")
 
         tap.update(Config(), Surroundings(), engaged: false)
         return failed

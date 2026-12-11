@@ -28,7 +28,7 @@ struct ScrollAxis: Codable, Equatable {
     var pixels = 40
     var reverse = false
     var smooth = Smooth()
-    var noBounce = false         // fluide : pas de phases, donc pas de rebond en fin de page
+    var noBounce = true          // fluide : pas de phases, donc pas de rebond élastique en fin de page (il rend la molette « morte » au bord)
 }
 
 struct ScrollSettings: Codable, Equatable {

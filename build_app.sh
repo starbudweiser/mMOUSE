@@ -12,7 +12,8 @@ if [ -n "${DEV:-}" ]; then APP="mMOUSE DEV.app"; ID="fr.stephan.mmouse.dev"; NAM
 DEST="${MMOUSE_INSTALL_DIR:-$HOME/Applications/Applications Personnelles}"
 
 # fichiers communs : Socle et mise à jour automatique, recopiés à chaque build
-for f in Socle.swift TitleBand.swift InterfaceZoom.swift; do [ -f "$TOOLS/DESIGN/Socle/swift/$f" ] && cp "$TOOLS/DESIGN/Socle/swift/$f" Sources/$f; done
+# TitleBand.swift reste propre à mMOUSE (bandeau avec les actions, maquette validée) : le modèle Socle du 08/12 les a déplacées dans PageHeader.
+for f in Socle.swift InterfaceZoom.swift; do [ -f "$TOOLS/DESIGN/Socle/swift/$f" ] && cp "$TOOLS/DESIGN/Socle/swift/$f" Sources/$f; done
 for f in Updater.swift UpdaterView.swift; do [ -f "/Volumes/OWC 6To/TAF/DEV/_TOOLS/shared/$f" ] && cp "/Volumes/OWC 6To/TAF/DEV/_TOOLS/shared/$f" Sources/$f; done
 # dépôt public : aucune mention personnelle dans les fichiers communs recopiés
 sed -i '' -e "s/St.phan/l'auteur/g" Sources/Socle.swift Sources/TitleBand.swift Sources/InterfaceZoom.swift Sources/Updater.swift Sources/UpdaterView.swift
