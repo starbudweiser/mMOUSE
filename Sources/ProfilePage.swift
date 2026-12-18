@@ -160,7 +160,8 @@ struct AppProfilePage: View {
             func set(_ change: @escaping (inout ScrollAxis) -> Void) -> () -> Void {
                 { m.editApp { p in var a = p.rules[keyPath: path] ?? fallback; change(&a); p.rules[keyPath: path] = a } }
             }
-            items.append((L.t("scroll.system"), set { $0.mode = .system }))
+            items.append((L.t("scroll.system"), set { $0.mode = .system; $0.gain = 1 }))
+            if kind == .horizontal { items += [2, 3, 5].map { n in (L.t("rule.gain", n), set { $0.mode = .system; $0.gain = n }) } }
             items += [1, 3, 5, 8].map { n in (L.t("rule.lines", n), set { $0.mode = .lines; $0.lines = n }) }
             items += [20, 40, 80, 120].map { n in (L.t("rule.pixels", n), set { $0.mode = .pixels; $0.pixels = n }) }
             items.append((L.t("scroll.smooth"), set { $0.mode = .smooth }))

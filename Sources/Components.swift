@@ -256,6 +256,7 @@ struct Curve: View {
     var speed: Double
     var linear: Bool
     var smooth = false
+    var flow = false                   // fluide continu : la vitesse monte, reste à plat tant que la molette tourne, puis retombe
     let left: String, right: String
     var body: some View {
         Canvas { ctx, size in
@@ -267,7 +268,8 @@ struct Curve: View {
             var system = Path(); system.move(to: p(6, 78)); system.addCurve(to: p(190, 32), control1: p(80, 74), control2: p(140, 56))
             system.addCurve(to: p(294, 6), control1: p(240, 8), control2: p(260, 8))
             var mine = Path(); mine.move(to: p(6, 78))
-            if smooth { mine.addCurve(to: p(120, 16), control1: p(30, 20), control2: p(70, 8)); mine.addCurve(to: p(294, 78), control1: p(170, 24), control2: p(230, 74)) }
+            if smooth && flow { mine.addCurve(to: p(84, 18), control1: p(30, 76), control2: p(50, 18)); mine.addLine(to: p(176, 18)); mine.addCurve(to: p(294, 78), control1: p(214, 18), control2: p(236, 70)) }
+            else if smooth { mine.addCurve(to: p(120, 16), control1: p(30, 20), control2: p(70, 8)); mine.addCurve(to: p(294, 78), control1: p(170, 24), control2: p(230, 74)) }
             else {
                 let end = 78 - max(0.08, min(1.1, speed / 1.4)) * 64
                 if linear { mine.addLine(to: p(294, end)) } else { mine.addCurve(to: p(294, end), control1: p(110, 74), control2: p(190, end + 4)) }

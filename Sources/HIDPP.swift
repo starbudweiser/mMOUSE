@@ -40,12 +40,16 @@ final class HIDPPDevice: HIDPPLink {
             let bytes = Array(UnsafeBufferPointer(start: report, count: length))
             // Identifiant logiciel nul : ce n'est pas une réponse à une requête, mais une annonce.
             if bytes.count >= 4, bytes[1] == 0xFF, bytes[2] != 0xFF, bytes[3] & 0x0F == 0 { me.onNotification?(bytes[2], bytes[3] >> 4, Array(bytes.dropFirst(4))); return }
+            // Les réponses destinées à d'autres logiciels ne servent à personne : on n'en garde que quelques-unes.
+            if me.replies.count >= 16 { me.replies.removeFirst() }
             me.replies.append(bytes)
         }, context)
         IOHIDDeviceScheduleWithRunLoop(device, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
         return r
     }
     func close() {
+        // Le rappel garde un pointeur vers cet objet : on le retire avant de fermer.
+        IOHIDDeviceRegisterInputReportCallback(device, input, 64, nil, nil)
         IOHIDDeviceUnscheduleFromRunLoop(device, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
         IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone))
     }
@@ -93,19 +97,33 @@ enum HIDPPProbe {
             guard r == kIOReturnSuccess else { print("ouverture impossible : 0x\(String(UInt32(bitPattern: r), radix: 16))"); continue }
             defer { h.close() }
             var indexes: [UInt16: UInt8] = [:]
+            var trips: [Double] = []           // aller-retour d'une requête, en millisecondes
             for (id, label) in features {
+                let start = DispatchTime.now().uptimeNanoseconds
                 let i = h.featureIndex(id); indexes[id] = i
+                if i != nil { trips.append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6) }
                 print(String(format: "0x%04X %@ : %@", id, label, i.map { "index \($0)" } ?? "absente"))
+            }
+            if !trips.isEmpty {
+                let sorted = trips.sorted()
+                print(String(format: "aller-retour : médian %.1f ms, maximum %.1f ms (%d requêtes)", sorted[sorted.count / 2], sorted.last!, sorted.count))
             }
             if let f = indexes[0x1B04], let count = h.request(feature: f, function: 0)?.first {
                 print("boutons déclarés : \(count)")
                 for i in 0..<count {
-                    guard let info = h.request(feature: f, function: 1, [i]) else { continue }
+                    let start = DispatchTime.now().uptimeNanoseconds
+                    let reply = h.request(feature: f, function: 1, [i])
+                    if reply != nil { trips.append(Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6) }
+                    guard let info = reply else { continue }
                     let cid = [info[0], info[1]]
                     let state = h.request(feature: f, function: 2, cid)
                     print(String(format: "  cid 0x%02X%02X  tâche 0x%02X%02X  options 0x%02X  détourné : %@", cid[0], cid[1], info[2], info[3], info[4],
                                  state.map { ($0[2] & 0x01) != 0 ? "oui" : "non" } ?? "?"))
                 }
+            }
+            if trips.count > 3 {
+                let sorted = trips.sorted()
+                print(String(format: "aller-retour (avec les boutons) : médian %.1f ms, 90 %% sous %.1f ms, maximum %.1f ms (%d requêtes)", sorted[sorted.count / 2], sorted[sorted.count * 9 / 10], sorted.last!, sorted.count))
             }
             if let f = indexes[0x2121], let mode = h.request(feature: f, function: 1)?.first {
                 print("molette : cible \((mode & 1) != 0 ? "HID++ (détournée)" : "HID (d'origine)"), haute résolution \((mode & 2) != 0 ? "oui" : "non")")

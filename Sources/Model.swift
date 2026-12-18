@@ -17,7 +17,8 @@ final class Model: ObservableObject {
     @Published var config = Config() { didSet { if oldValue != config { changed(from: oldValue) } } }
     @Published var suspended = false { didSet { applyEngine() } }
     @Published var pressed: Signal?                    // commande actionnée à l'instant : son repère s'allume
-    var windowShown = false { didSet { if oldValue != windowShown { applyEngine() } } }
+    var windowShown = false { didSet { if oldValue != windowShown { applyEngine(); if windowShown { refreshLogi() } } } }
+    private var lastLogiMouse = false
     private var pressTask: Task<Void, Never>?
     @Published var trusted = false
     @Published var inputMonitoring = false
@@ -99,7 +100,11 @@ final class Model: ObservableObject {
         if !mice.contains(where: { $0.name == selection }) { selection = mice.first?.name ?? "" }
         if !profile.pointer.custom, let v = HIDServices.shared.currentSpeed(), v != systemSpeed { systemSpeed = v }
         if !preview { let s = ServiceAgent.isInstalled; if s != serviceInstalled { serviceInstalled = s } }
-        if ticks % 2 == 0 { refreshLogi() }
+        // L'état de Logi Options+ coûte un processus (`launchctl`) : relevé quand il sert (fenêtre visible, blocage automatique),
+        // et tout de suite quand une souris Logitech arrive ou part, sinon toutes les 15 s au plus.
+        let logiMouse = mice.contains { $0.connected && $0.isLogitechMouse }
+        if logiMouse != lastLogiMouse { lastLogiMouse = logiMouse; refreshLogi() }
+        else if windowShown ? ticks % 2 == 0 : (config.app.logiWhen != .manual && ticks % 5 == 0) { refreshLogi() }
     }
     func scanBluetooth() {
         if preview { paired = Bluetooth.pairedMice(); refresh(); return }
@@ -139,6 +144,7 @@ final class Model: ObservableObject {
         EventTap.shared.update(config, surroundings, engaged: active)
         // Dessin à l'écran : les touches envoyées par la souris sont lues pour allumer leur repère.
         EventTap.shared.setWatching(windowShown && !showSettings && (tab == .overview || tab == .buttons))
+        EventTap.shared.setReporting(windowShown)
         if (active || detecting) && trusted { EventTap.shared.start() } else { EventTap.shared.stop() }
         // Lecture directe des souris : pendant une détection, ou si une de leurs commandes ignorées par macOS est réaffectée.
         let all = Profiles.every(config)
@@ -374,7 +380,8 @@ final class Model: ObservableObject {
         guard active, let a = config.hardware[id]?.controls[String(format: "%04X", cid)] else { return }
         log.insert(LogLine(source: logiControlName(cid), result: a.kind == .nextDPI ? L.t("act.nextDPI") : actionName(a)), at: 0)
         if log.count > 7 { log.removeLast() }
-        if a.kind == .nextDPI { nextResolution(id) } else { Actions.run(a, at: CGEvent(source: nil)?.location ?? .zero) }
+        // L'action elle-même est déjà partie du fil HID++ (`LogiHub`) ; il ne reste que le palier de résolution, qui change les réglages.
+        if a.kind == .nextDPI { nextResolution(id) }
     }
     func nextResolution(_ id: String) {
         guard let state = hardwareState[id] else { return }

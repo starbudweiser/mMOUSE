@@ -10,6 +10,20 @@ enum Actions {
     /// Essais : les événements sont remis ici au lieu d'être envoyés au Mac.
     nonisolated(unsafe) static var sink: (@Sendable (CGEvent) -> Void)?
 
+    /// File des actions : touches, clics et scripts partent sans attendre le fil principal (occupé par l'interface), dans l'ordre.
+    private static let queue = DispatchQueue(label: "mmouse.actions", qos: .userInteractive)
+    static func enqueue(_ work: @escaping @Sendable () -> Void) { queue.async(execute: work) }
+    /// Le Dock se commande depuis le fil principal ; tout le reste peut partir de la file.
+    static func needsMainThread(_ kind: ActionKind) -> Bool {
+        switch kind {
+        case .missionControl, .appExpose, .showDesktop, .launchpad: return true
+        default: return false
+        }
+    }
+    static func runAsync(_ a: ButtonAction, at point: CGPoint) {
+        if needsMainThread(a.kind) { DispatchQueue.main.async { run(a, at: point) } } else { enqueue { run(a, at: point) } }
+    }
+
     static func post(_ e: CGEvent?) {
         guard let e else { return }
         e.setIntegerValueField(.eventSourceUserData, value: mark)
@@ -30,11 +44,9 @@ enum Actions {
             post(e?.cgEvent)
         }
     }
-    private static func dock(_ name: String) {
-        typealias Send = @convention(c) (CFString, Int32) -> Void
-        guard let s = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CoreDockSendNotification") else { return }
-        unsafeBitCast(s, to: Send.self)(name as CFString, 0)
-    }
+    private typealias DockSend = @convention(c) (CFString, Int32) -> Void
+    private static let dockSend = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CoreDockSendNotification").map { unsafeBitCast($0, to: DockSend.self) }
+    private static func dock(_ name: String) { dockSend?(name as CFString, 0) }
     /// Appui ou relâchement d'un bouton de souris (0 gauche, 1 droit, 2 et plus : les autres).
     static func button(_ n: Int, down: Bool, at point: CGPoint, flags: CGEventFlags = []) {
         let type: CGEventType = n == 0 ? (down ? .leftMouseDown : .leftMouseUp) : n == 1 ? (down ? .rightMouseDown : .rightMouseUp) : (down ? .otherMouseDown : .otherMouseUp)

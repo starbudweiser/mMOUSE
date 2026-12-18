@@ -126,6 +126,7 @@ final class LogiHub: @unchecked Sendable {
         let device: HIDPPDevice, mouse: LogiMouse
         var state = LogiMouseState()
         var down = Set<Int>()
+        var actions: [Int: ButtonAction] = [:]       // commande confiée → action, pour agir sans repasser par le fil principal
         let manager: IOHIDManager
         init(_ d: HIDPPDevice, _ m: IOHIDManager) { device = d; manager = m; mouse = LogiMouse(d) }
     }
@@ -133,6 +134,16 @@ final class LogiHub: @unchecked Sendable {
     private var loop: CFRunLoop?
     private var waiting: [@Sendable () -> Void] = []     // fil HID++ seulement
     private var working = false
+    private var failed: [String: Double] = [:]           // fil HID++ : souris sans HID++ utilisable, nouvel essai plus tard
+    private let pendingLock = NSLock()
+    private var pending: (mice: Set<String>, settings: [String: Hardware])?
+    /// Une souris qui n'a pas répondu n'est pas redemandée avant ce délai (secondes), sauf si elle se débranche entre-temps.
+    static let retryDelay = 60.0
+
+    /// Le MX Dialpad (BC00) se déclare comme une souris sans en être une : il n'a rien à régler ici.
+    static func handles(_ id: String) -> Bool { id.hasPrefix("046D:") && id.uppercased() != "046D:BC00" }
+    /// Vrai si une souris déjà essayée en vain peut l'être de nouveau.
+    static func mayRetry(failedAt: Double?, now: Double) -> Bool { failedAt.map { now - $0 >= retryDelay } ?? true }
     /// État d'une souris (identifiant) ; nil : elle n'est plus là.
     var onState: (@Sendable (String, LogiMouseState?) -> Void)?
     var onButton: (@Sendable (String, Int) -> Void)?
@@ -164,13 +175,22 @@ final class LogiHub: @unchecked Sendable {
 
     /// `mice` : identifiants des souris connectées ; `settings` : ce qu'on a choisi pour chacune.
     func sync(mice: Set<String>, settings: [String: Hardware]) {
-        let logitech = mice.filter { $0.hasPrefix("046D:") }
+        let logitech = mice.filter(Self.handles)
         guard !logitech.isEmpty || loop != nil else { return }
         guard IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted else { return }
+        // Un réglage glissé (curseur de résolution) envoie une rafale de demandes, chacune attendant la souris : seule la dernière
+        // compte. Si un relevé attend déjà son tour, il prendra ces valeurs-ci.
+        let first = pendingLock.withLock { () -> Bool in let idle = pending == nil; pending = (logitech, settings); return idle }
+        guard first else { return }
         perform { [self] in
-            for id in open.keys where !logitech.contains(id) { open[id]?.device.close(); open[id] = nil; onState?(id, nil) }
-            for id in logitech where open[id] == nil { connect(id) }
-            for (id, o) in open { apply(settings[id] ?? Hardware(), id, o) }
+            guard let job = pendingLock.withLock({ () -> (mice: Set<String>, settings: [String: Hardware])? in let j = pending; pending = nil; return j }) else { return }
+            let now = Double(DispatchTime.now().uptimeNanoseconds) / 1e9
+            for id in open.keys where !job.mice.contains(id) { open[id]?.device.close(); open[id] = nil; onState?(id, nil) }
+            for id in failed.keys where !job.mice.contains(id) { failed[id] = nil }
+            for id in job.mice where open[id] == nil && Self.mayRetry(failedAt: failed[id], now: now) {
+                if connect(id) { failed[id] = nil } else { failed[id] = now }
+            }
+            for (id, o) in open { apply(job.settings[id] ?? Hardware(), id, o) }
         }
     }
     /// Relit la batterie de chaque souris ouverte.
@@ -192,8 +212,10 @@ final class LogiHub: @unchecked Sendable {
         _ = done.wait(timeout: .now() + 3)
     }
 
-    private func connect(_ id: String) {
-        guard let product = Int(id.dropFirst(5), radix: 16) else { return }
+    /// Vrai si la souris est ouverte et répond en HID++.
+    @discardableResult
+    private func connect(_ id: String) -> Bool {
+        guard let product = Int(id.dropFirst(5), radix: 16) else { return true }
         let m = IOHIDManagerCreate(kCFAllocatorDefault, 0)
         IOHIDManagerSetDeviceMatchingMultiple(m, [0xFF43, 0xFF00].map { page in
             [kIOHIDVendorIDKey: 0x046D, kIOHIDProductIDKey: product, kIOHIDDeviceUsagePageKey: page]
@@ -206,14 +228,19 @@ final class LogiHub: @unchecked Sendable {
             h.onNotification = { [weak self, weak o] feature, event, bytes in
                 guard let self, let o, feature == o.mouse.buttonsIndex, event == 0 else { return }
                 let now = LogiMouse.pressed(bytes)
-                for cid in now.subtracting(o.down) where o.mouse.diverted.contains(cid) { self.onButton?(id, cid) }
+                for cid in now.subtracting(o.down) where o.mouse.diverted.contains(cid) {
+                    // L'action part d'ici, sans attendre le fil principal ; celui-ci ne reçoit que de quoi tenir le journal.
+                    if let a = o.actions[cid], a.kind != .nextDPI { Actions.runAsync(a, at: CGEvent(source: nil)?.location ?? .zero) }
+                    self.onButton?(id, cid)
+                }
                 o.down = now
             }
             o.state = o.mouse.read()
             open[id] = o
             onState?(id, o.state)
-            return
+            return true
         }
+        return false
     }
 
     private func apply(_ s: Hardware, _ id: String, _ o: Open) {
@@ -227,6 +254,7 @@ final class LogiHub: @unchecked Sendable {
             o.state.hiRes = s.hiRes ?? o.state.hiRes; o.state.invert = s.invert ?? o.state.invert; changed = true
         }
         let wanted = Set(s.controls.compactMap { key, a in a.kind == .original ? nil : Int(key, radix: 16) }).intersection(o.state.controls)
+        o.actions = Dictionary(s.controls.compactMap { key, a in Int(key, radix: 16).map { ($0, a) } }, uniquingKeysWith: { a, _ in a })
         if wanted != o.mouse.diverted { o.mouse.divert(wanted) }
         if changed { onState?(id, o.state) }
     }

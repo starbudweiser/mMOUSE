@@ -99,12 +99,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func showMain() {
-        if window == nil { window = makeWindow(); window?.socleCenter() }
+        releaseTimer?.invalidate(); releaseTimer = nil
+        if window == nil {
+            window = makeWindow()
+            if let corner = savedCorner { window?.setFrameTopLeftPoint(corner) } else { window?.socleCenter() }
+        }
         Model.shared.refresh()
         if Self.isQuiet { window?.orderBack(nil) } else { NSApp.activate(ignoringOtherApps: true); window?.makeKeyAndOrderFront(nil) }
         DispatchQueue.main.async { self.placeButtons() }
     }
     func hideToTray() { window?.orderOut(nil) }
+
+    /// Fenêtre fermée depuis un moment : on rend la mémoire de l'interface (SwiftUI garde l'arbre des vues, environ 25 Mo).
+    /// La fenêtre se recrée à la réouverture, au même endroit.
+    private static let releaseDelay: TimeInterval = 30
+    private var releaseTimer: Timer?
+    private var savedCorner: NSPoint?
+    private func scheduleRelease() {
+        releaseTimer?.invalidate()
+        releaseTimer = Timer.scheduledTimer(withTimeInterval: Self.releaseDelay, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.releaseWindow() }
+        }
+    }
+    private func releaseWindow() {
+        releaseTimer = nil
+        guard let w = window, !w.isVisible, !w.isMiniaturized, !w.isSheet, w.attachedSheet == nil else { return }
+        savedCorner = NSPoint(x: w.frame.minX, y: w.frame.maxY)
+        w.delegate = nil
+        w.contentViewController = nil
+        window = nil
+        Model.shared.windowShown = false
+    }
 
     /// Nouvelle taille d'interface : la fenêtre grandit ou rétrécit avec son contenu, coin haut gauche fixe.
     func applyZoom() {
@@ -119,7 +144,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     func windowDidBecomeKey(_ n: Notification) { placeButtons() }
     func windowDidResignKey(_ n: Notification) { placeButtons(); Model.shared.stopRecording(); Model.shared.setDetecting(false) }
     func windowDidExitFullScreen(_ n: Notification) { placeButtons() }
-    func windowDidChangeOcclusionState(_ n: Notification) { Model.shared.windowShown = window?.occlusionState.contains(.visible) == true }
+    func windowDidChangeOcclusionState(_ n: Notification) {
+        let shown = window?.occlusionState.contains(.visible) == true
+        Model.shared.windowShown = shown
+        if shown { releaseTimer?.invalidate(); releaseTimer = nil } else if window?.isVisible == false { scheduleRelease() }
+    }
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         if Model.shared.config.app.closeToTray { sender.orderOut(nil) } else { NSApp.terminate(nil) }
         return false

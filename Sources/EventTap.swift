@@ -25,6 +25,7 @@ final class EventTap: @unchecked Sendable {
     private var cache: [Profiles.Context: Profile] = [:]
     private var capturing = false                       // détection : les signaux sont appris, pas exécutés
     private var watching = false                        // dessin à l'écran : la commande actionnée s'y allume
+    private var reporting = false                       // fenêtre visible : le journal reçoit les événements
     private var engaged = false                         // faux : rien n'est modifié (suspendu), la détection reste possible
     private var machine = Machine()
     private var origins: [String: (signal: Signal, device: String, flags: CGEventFlags, point: CGPoint)] = [:]
@@ -45,12 +46,17 @@ final class EventTap: @unchecked Sendable {
     func update(_ c: Config, _ s: Surroundings, engaged on: Bool) {
         let released: [Effect] = lock.withLock {
             let changed = c != config || on != engaged
-            config = c; around = s; engaged = on; cache = [:]
+            // Appelé toutes les 3 s : le cache des réglages n'est vidé que si quelque chose a changé, pour que le premier clic
+            // qui suit ne repaye pas le calcul.
+            if changed || s != around { cache = [:] }
+            config = c; around = s; engaged = on
             return changed ? machine.reset() : []
         }
         for case let .holdUp(a) in released { Actions.hold(a, down: false, at: .zero) }
     }
     func setCapturing(_ on: Bool) { lock.withLock { capturing = on } }
+    /// Fenêtre visible : le journal et le dessin affichent ce que fait la souris. Sinon rien n'est envoyé au fil principal.
+    func setReporting(_ on: Bool) { lock.withLock { reporting = on } }
     func setWatching(_ on: Bool) { lock.withLock { watching = on } }
     func active(device: String) { lock.withLock { lastActive = device } }
 
@@ -190,7 +196,7 @@ final class EventTap: @unchecked Sendable {
             switch effect {
             case let .run(a):
                 if let s = origin?.signal { report(.control(s, a)) }
-                DispatchQueue.main.async { Actions.run(a, at: point) }
+                Actions.runAsync(a, at: point)
             case let .holdDown(a):
                 if let s = origin?.signal { report(.control(s, a)) }
                 Actions.hold(a, down: true, at: point)
@@ -205,7 +211,7 @@ final class EventTap: @unchecked Sendable {
                 let slow = gesture == .spaces || gesture == .tabs
                 if slow, lock.withLock({ now - lastTurn < 0.25 }) { break }
                 lock.withLock { lastTurn = now }
-                DispatchQueue.main.async { Actions.wheel(gesture, delta, at: point) }
+                Actions.enqueue { Actions.wheel(gesture, delta, at: point) }
             case let .scroll(dx, dy):
                 let speed = origin.map { profile($0.device, at: $0.point).comfort.dragSpeed } ?? 1
                 Actions.scroll(Int32((dy * speed).rounded()), Int32((dx * speed).rounded()))
@@ -355,7 +361,7 @@ final class EventTap: @unchecked Sendable {
                 if lock.withLock({ now - lastPan > 0.25 ? { lastPan = now; return true }() : false }) {
                     report(.control(signal, action))
                     let point = e.location
-                    DispatchQueue.main.async { Actions.run(action, at: point) }
+                    Actions.runAsync(action, at: point)
                 }
                 return nil
             }
@@ -374,7 +380,9 @@ final class EventTap: @unchecked Sendable {
         switch Engine.scroll(v: v, h: h, modifiers: m, settings: s) {
         case let .keep(rv, rh):
             Self.reverse(e, vertical: rv, horizontal: rh)
-            report(.scroll(rv ? -v : v, rh ? -h : h, pixels: false))
+            let gv = v != 0 ? Engine.gain(s.vertical) : 1, gh = h != 0 ? Engine.gain(s.horizontal) : 1
+            Self.amplify(e, vertical: gv, horizontal: gh)
+            report(.scroll((rv ? -v : v) * gv, (rh ? -h : h) * gh, pixels: false))
             return pass
         case let .replace(nv, nh, pixels, clear):
             guard let n = CGEvent(scrollWheelEvent2Source: nil, units: pixels ? .pixel : .line, wheelCount: 2, wheel1: Int32(nv), wheel2: Int32(nh), wheel3: 0) else { return pass }
@@ -388,9 +396,20 @@ final class EventTap: @unchecked Sendable {
             return nil
         case let .zoom(direction):
             report(.zoom(direction))
-            if direction != 0 { DispatchQueue.main.async { Actions.key(direction > 0 ? 24 : 27, .maskCommand) } }   // ⌘ = / ⌘ -
+            if direction != 0 { Actions.enqueue { Actions.key(direction > 0 ? 24 : 27, .maskCommand) } }   // ⌘ = / ⌘ -
             return nil
         }
+    }
+
+    /// Multiplie les crans d'un événement de molette, axe par axe (lignes, virgule fixe et points restent d'accord).
+    static func amplify(_ e: CGEvent, vertical: Int, horizontal: Int) {
+        func scale(_ line: CGEventField, _ fixed: CGEventField, _ point: CGEventField, _ k: Int) {
+            guard k > 1 else { return }
+            let l = e.getIntegerValueField(line), x = e.getDoubleValueField(fixed), p = e.getIntegerValueField(point)
+            e.setIntegerValueField(line, value: l * Int64(k)); e.setDoubleValueField(fixed, value: x * Double(k)); e.setIntegerValueField(point, value: p * Int64(k))
+        }
+        scale(.scrollWheelEventDeltaAxis1, .scrollWheelEventFixedPtDeltaAxis1, .scrollWheelEventPointDeltaAxis1, vertical)
+        scale(.scrollWheelEventDeltaAxis2, .scrollWheelEventFixedPtDeltaAxis2, .scrollWheelEventPointDeltaAxis2, horizontal)
     }
 
     static func reverse(_ e: CGEvent, vertical: Bool, horizontal: Bool) {
@@ -404,7 +423,7 @@ final class EventTap: @unchecked Sendable {
     }
 
     private func report(_ e: LiveEvent) {
-        guard let f = onEvent else { return }
+        guard let f = onEvent, lock.withLock({ reporting }) else { return }
         DispatchQueue.main.async { f(e) }
     }
 }

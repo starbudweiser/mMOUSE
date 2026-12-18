@@ -43,7 +43,7 @@ final class Presence: NSObject {
 
     @objc private func clicked() {
         guard let item else { return }
-        m.refresh()
+        m.refresh(); m.refreshLogi()
         item.socleShow(makeMenu())
     }
 

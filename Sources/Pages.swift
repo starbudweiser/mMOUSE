@@ -158,7 +158,9 @@ struct ScrollBasics: View {
             m.profile[keyPath: axis].mode = ScrollMode.allCases[$0]
         }
         switch a.mode {
-        case .system: Hint(L.t("scroll.systemHint"))
+        case .system:
+            Hint(L.t("scroll.systemHint"))
+            if horizontal { SlideRow(label: L.t("scroll.gain"), shown: "×\(a.gain)", value: m.number(axis.appending(path: \.gain)), range: 1...10, step: 1) }
         case .lines: SlideRow(label: L.t(horizontal ? "scroll.columnsPer" : "scroll.linesPer"), shown: "\(a.lines)", value: m.number(axis.appending(path: \.lines)), range: 1...10, step: 1)
         case .pixels: SlideRow(label: L.t("scroll.pixelsPer"), shown: "\(a.pixels)", value: m.number(axis.appending(path: \.pixels)), range: 5...200, step: 5)
         case .smooth: if summary { Hint(L.t("scroll.smoothHint")) }
@@ -327,29 +329,40 @@ struct ScrollPage: View {
                 modifier("⇧", \.scroll.shift); modifier("⌘", \.scroll.command); modifier("⌥", \.scroll.option); modifier("⌃", \.scroll.control)
             }
         } _: {
-            let axis = m.profile.scroll.vertical, s = axis.smooth, on = axis.mode == .smooth
-            Card(title: L.t("smooth.title"), sub: L.t("smooth.sub"), grow: true) {
+            let axis = m.profile[keyPath: smoothPath], s = axis.smooth, on = axis.mode == .smooth
+            Card(title: L.t("smooth.title"), sub: L.t(s.style == .flow ? "smooth.subFlow" : "smooth.sub"), grow: true) {
                 VStack(spacing: 9) {
-                    Seg(items: [L.t("smooth.soft"), L.t("smooth.natural"), L.t("smooth.quick"), L.t("smooth.custom")], selected: SmoothPreset.allCases.firstIndex(of: s.preset)!, full: true, padding: 8) { i in
-                        let preset = SmoothPreset.allCases[i]
-                        if preset == .custom { m.profile.scroll.vertical.smooth.preset = .custom } else { m.profile.scroll.vertical.smooth = Smooth.preset(preset) }
-                    }
-                    slide("smooth.response", L.num(s.response), \.response, 0...1)
-                    slide("smooth.speed", L.num(s.speed) + " ×", \.speed, 0.2...3)
-                    slide("smooth.accel", L.num(s.acceleration), \.acceleration, 0...2)
-                    slide("smooth.inertia", L.num(s.inertia), \.inertia, 0...1)
-                    Curve(speed: 1, linear: true, smooth: true, left: L.t("smooth.curveY"), right: L.t("smooth.curveX")).frame(maxHeight: .infinity)
-                }.disabled(!on).opacity(on ? 1 : 0.4)
-                if !on { Hint(L.t("smooth.choose")) }
+                    Seg(items: [L.t("scroll.vertical"), L.t("scroll.horizontal")], selected: smoothAxis, full: true, padding: 8) { smoothAxis = $0 }
+                    Check(label: L.t("smooth.force"), on: on) { m.profile[keyPath: smoothPath].mode = on ? .system : .smooth }.frame(maxWidth: .infinity, alignment: .leading)
+                    Hint(L.t("smooth.forceHint"))
+                    VStack(spacing: 9) {
+                        Seg(items: [L.t("smooth.styleImpulse"), L.t("smooth.styleFlow")], selected: SmoothStyle.allCases.firstIndex(of: s.style)!, full: true, padding: 8) { i in
+                            m.profile[keyPath: smoothPath].smooth.style = SmoothStyle.allCases[i]
+                        }
+                        Seg(items: [L.t("smooth.soft"), L.t("smooth.natural"), L.t("smooth.quick"), L.t("smooth.custom")], selected: SmoothPreset.allCases.firstIndex(of: s.preset)!, full: true, padding: 8) { i in
+                            let preset = SmoothPreset.allCases[i]
+                            if preset == .custom { m.profile[keyPath: smoothPath].smooth.preset = .custom }
+                            else { var n = Smooth.preset(preset); n.style = s.style; m.profile[keyPath: smoothPath].smooth = n }
+                        }
+                        slide("smooth.response", L.num(s.response), \.response, 0...1)
+                        slide("smooth.speed", L.num(s.speed) + " ×", \.speed, 0.2...(smoothAxis == 1 ? 6 : 3))
+                        slide("smooth.accel", L.num(s.acceleration), \.acceleration, 0...2)
+                        slide("smooth.inertia", L.num(s.inertia), \.inertia, 0...1)
+                        Curve(speed: 1, linear: true, smooth: true, flow: s.style == .flow, left: L.t("smooth.curveY"), right: L.t(s.style == .flow ? "smooth.curveXFlow" : "smooth.curveX")).frame(maxHeight: .infinity)
+                    }.disabled(!on).opacity(on ? 1 : 0.4)
+                }
             }
         }
     }
+    /// Axe dont on règle le défilement fluide (0 : vertical, 1 : horizontal).
+    @State private var smoothAxis = 0
+    private var smoothPath: WritableKeyPath<Profile, ScrollAxis> { smoothAxis == 0 ? \.scroll.vertical : \.scroll.horizontal }
     /// Toucher un curseur fait passer au préréglage « Personnalisé ».
     private func slide(_ key: String, _ shown: String, _ path: WritableKeyPath<Smooth, Double>, _ range: ClosedRange<Double>) -> some View {
-        SlideRow(label: L.t(key), shown: shown, value: Binding(get: { m.profile.scroll.vertical.smooth[keyPath: path] }, set: { v in
-            var s = m.profile.scroll.vertical.smooth
+        SlideRow(label: L.t(key), shown: shown, value: Binding(get: { m.profile[keyPath: smoothPath].smooth[keyPath: path] }, set: { v in
+            var s = m.profile[keyPath: smoothPath].smooth
             s[keyPath: path] = v; s.preset = .custom
-            m.profile.scroll.vertical.smooth = s
+            m.profile[keyPath: smoothPath].smooth = s
         }), range: range, step: 0.05)
     }
     private func modifier(_ key: String, _ path: WritableKeyPath<Profile, WheelModifier>) -> some View {

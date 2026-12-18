@@ -4,6 +4,8 @@ import Foundation
 enum ScrollMode: String, Codable, CaseIterable { case system, lines, pixels, smooth }
 enum WheelModifier: String, Codable, CaseIterable { case none, horizontal, zoom, precise, fast }
 enum SmoothPreset: String, Codable, CaseIterable { case soft, natural, quick, custom }
+/// Algorithme du défilement fluide : `impulse` rejoue chaque cran en glissade ; `flow` suit la vitesse de la molette, sans à-coup par cran.
+enum SmoothStyle: String, Codable, CaseIterable { case impulse, flow }
 
 /// Défilement fluide : la page glisse puis ralentit après chaque cran.
 struct Smooth: Codable, Equatable {
@@ -12,6 +14,7 @@ struct Smooth: Codable, Equatable {
     var speed = 1.2              // distance par cran
     var acceleration = 0.8       // gain des crans rapprochés
     var inertia = 0.65           // longueur de la glissade
+    var style = SmoothStyle.impulse
 
     static func preset(_ p: SmoothPreset) -> Smooth {
         switch p {
@@ -29,11 +32,15 @@ struct ScrollAxis: Codable, Equatable {
     var reverse = false
     var smooth = Smooth()
     var noBounce = true          // fluide : pas de phases, donc pas de rebond élastique en fin de page (il rend la molette « morte » au bord)
+    var gain = 1                 // système : multiplie chaque cran (1 à 10) ; la molette latérale de beaucoup de souris est très lente
+
+    /// Molette latérale : crans plus petits et plus lents que ceux de la molette principale, donc fluide continu et plus ample.
+    static let horizontalDefault = ScrollAxis(smooth: Smooth(speed: 2.4, style: .flow))
 }
 
 struct ScrollSettings: Codable, Equatable {
     var vertical = ScrollAxis()
-    var horizontal = ScrollAxis()
+    var horizontal = ScrollAxis.horizontalDefault
     var shift = WheelModifier.none
     var command = WheelModifier.none
     var option = WheelModifier.none
@@ -217,7 +224,7 @@ struct Config: Codable, Equatable {
             all["apps"] = apps.map { raw -> [String: Any] in
                 var p = merge(object(AppProfile()), raw)
                 var rules = p["rules"] as? [String: Any] ?? [:]
-                for key in ["vertical", "horizontal"] { if let a = rules[key] as? [String: Any] { rules[key] = merge(object(ScrollAxis()), a) } }
+                for key in ["vertical", "horizontal"] { if let a = rules[key] as? [String: Any] { rules[key] = merge(object(key == "horizontal" ? ScrollAxis.horizontalDefault : ScrollAxis()), a) } }
                 if let a = rules["pointer"] as? [String: Any] { rules["pointer"] = merge(object(PointerSettings()), a) }
                 p["rules"] = rules
                 return p
@@ -246,7 +253,10 @@ struct Config: Codable, Equatable {
         return Config()
     }
     func save() {
-        try? FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+        let fm = FileManager.default
+        try? fm.createDirectory(at: Self.folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         try? encoded().write(to: Self.file, options: .atomic)
+        // Les réglages (chemins de scripts, applis) ne regardent que leur propriétaire.
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: Self.file.path)
     }
 }

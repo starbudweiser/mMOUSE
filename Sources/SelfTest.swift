@@ -29,6 +29,24 @@ enum SelfTest {
         check(Engine.scroll(v: 1, h: 0, modifiers: WheelModifiers(option: true), settings: s) == .replace(v: 2, h: 0, pixels: false, clearFlag: .precise), "précis")
         check(Engine.scroll(v: 1, h: 0, modifiers: WheelModifiers(control: true), settings: s) == .replace(v: 24, h: 0, pixels: false, clearFlag: .fast), "rapide")
 
+        // Molette latérale : multiplicateur de cran, seulement quand l'axe est laissé au système.
+        s = ScrollSettings(); s.horizontal.gain = 3
+        check(!Engine.scrollIsNeutral(s) && Engine.gain(s.horizontal) == 3 && Engine.gain(s.vertical) == 1, "sensibilité horizontale : réglage actif")
+        check(Engine.scroll(v: 0, h: 1, modifiers: none, settings: s) == .keep(reverseVertical: false, reverseHorizontal: false), "sensibilité : événement gardé, multiplié à l'envoi")
+        s.command = .horizontal
+        check(Engine.scroll(v: 1, h: 0, modifiers: WheelModifiers(command: true), settings: s) == .replace(v: 0, h: 3, pixels: false, clearFlag: .horizontal), "sensibilité avec modificateur")
+        s.horizontal.gain = 99; check(Engine.gain(s.horizontal) == 10, "sensibilité plafonnée à 10")
+        s.horizontal.gain = 0; check(Engine.gain(s.horizontal) == 1, "sensibilité jamais sous 1")
+        s.horizontal.gain = 4; s.horizontal.mode = .lines; check(Engine.gain(s.horizontal) == 1, "sensibilité ignorée hors mode système")
+        if let w = CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 2, wheel2: 1, wheel3: 0) {
+            let p0 = w.getIntegerValueField(.scrollWheelEventPointDeltaAxis2), v0 = w.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)
+            EventTap.amplify(w, vertical: 1, horizontal: 3)
+            check(w.getIntegerValueField(.scrollWheelEventDeltaAxis2) == 3 && w.getIntegerValueField(.scrollWheelEventDeltaAxis1) == 2, "molette amplifiée : lignes")
+            check(w.getIntegerValueField(.scrollWheelEventPointDeltaAxis2) == p0 * 3 && w.getIntegerValueField(.scrollWheelEventPointDeltaAxis1) == v0, "molette amplifiée : points")
+        } else { check(false, "événement de molette de test") }
+        let gained = Config.decode(Data(#"{"version":1,"general":{"scroll":{"horizontal":{"gain":4}}}}"#.utf8))
+        check(gained?.general.scroll.horizontal.gain == 4 && gained?.general.scroll.vertical.gain == 1, "sensibilité lue dans la configuration")
+
         check(Engine.resolution(forSensitivity: 1600) == 400 * 65536, "sensibilité neutre")
         check(Engine.resolution(forSensitivity: 3200) == 200 * 65536, "sensibilité double")
 
@@ -305,6 +323,40 @@ extension SelfTest {
         var s = ScrollSettings(); s.vertical.mode = .smooth; s.vertical.reverse = true
         check(Engine.scroll(v: 2, h: 0, modifiers: WheelModifiers(), settings: s) == .smooth(v: -2, h: 0, clearFlag: nil), "défilement fluide")
 
+        // Défilement continu (molette latérale) : la vitesse suit la molette, sans à-coup par cran.
+        func spin(_ style: SmoothStyle, gap: Double, notches: Int, sign: Double = 1, acceleration: Double = 0.8) -> (frames: [Double], steady: ClosedRange<Int>) {
+            var sm = Smoother(); let cfg = Smooth(acceleration: acceleration, style: style)
+            var frames: [Double] = [], t = 0.0, k = 0
+            while (k < notches || !sm.idle) && frames.count < 4000 {
+                while k < notches && Double(k) * gap <= t + 1e-9 { sm.add(sign, at: t, cfg); k += 1 }
+                frames.append(sm.step(1.0 / 120)); t += 1.0 / 120
+            }
+            return (frames, Int(1.5 * 120)...Int((Double(notches - 2) * gap) * 120))
+        }
+        func ripple(_ r: (frames: [Double], steady: ClosedRange<Int>)) -> Double {
+            let w = r.frames[r.steady].filter { $0 != 0 }
+            return (w.max() ?? 0) / max(0.0001, w.min() ?? 1)
+        }
+        for gap in [0.08, 0.15, 0.25] {
+            check(ripple(spin(.flow, gap: gap, notches: 24)) < 1.15, "continu : vitesse régulière, un cran toutes les \(Int(gap * 1000)) ms")
+        }
+        check(ripple(spin(.impulse, gap: 0.25, notches: 24)) > 2, "par cran : à-coups visibles quand la molette est lente (ce que « continu » corrige)")
+        for gap in [0.08, 0.25] {
+            let total = spin(.flow, gap: gap, notches: 24, acceleration: 0).frames.reduce(0, +)
+            check(abs(total - 24 * Smoother.tickPixels * 1.2) < 0.01, "continu : distance exacte, un cran toutes les \(Int(gap * 1000)) ms")
+        }
+        var flow = Smoother(), flowSettings = Smooth(style: .flow)
+        flow.add(1, at: 0, flowSettings)
+        var one = 0.0, oneFrames = 0
+        while !flow.idle && oneFrames < 600 { one += flow.step(1.0 / 120); oneFrames += 1 }
+        check(abs(one - Smoother.tickPixels * 1.2) < 0.001 && oneFrames < 240, "continu : un seul cran, distance exacte")
+        flow.add(1, at: 2, flowSettings); _ = flow.step(0.008); flow.add(1, at: 2.1, flowSettings); _ = flow.step(0.05)
+        flow.add(-1, at: 2.2, flowSettings)
+        check(flow.step(0.008) < 0, "continu : changement de sens immédiat")
+        check(ScrollSettings().horizontal.smooth.style == .flow && ScrollSettings().vertical.smooth.style == .impulse && ScrollSettings().horizontal.mode == .system, "molette latérale : continu par défaut, natif tant qu'on n'y touche pas")
+        let ruled = Config.decode(Data(#"{"version":1,"general":{},"apps":[{"app":"x","name":"X","rules":{"horizontal":{"mode":"smooth"}}}]}"#.utf8))
+        check(ruled?.apps.first?.rules.horizontal?.smooth.style == .flow && ruled?.apps.first?.rules.horizontal?.smooth.speed == 2.4, "règle d'appli : horizontal garde le défilement continu")
+
         // LinearMouse.
         let lm = Data(##"""
         {"schemes":[
@@ -329,6 +381,9 @@ extension SelfTest {
         check(LogiMouse.resolutions([0x01, 0x90, 0xE0, 0x64, 0x02, 0xBC, 0, 0]) == [400, 500, 600, 700] && LogiMouse.resolutions([0x03, 0x20, 0x06, 0x40]) == [800, 1600], "liste des résolutions")
         check(LogiMouse.pressed([0, 0x53, 0, 0xC4, 0, 0, 0, 0]) == [0x53, 0xC4], "commandes enfoncées")
         check(LogiMouse.next(after: 1000, accepted: [400, 4000]) == 1200 && LogiMouse.next(after: 4000, accepted: [400, 4000]) == 800 && LogiMouse.closest(1620, in: [800, 1600, 2400]) == 1600, "paliers")
+        check(LogiHub.handles("046D:B031") && LogiHub.handles("046D:C548") && !LogiHub.handles("046D:BC00") && !LogiHub.handles("046D:bc00") && !LogiHub.handles("1532:0043"), "le Dialpad n'est jamais ouvert en HID++")
+        check(LogiHub.mayRetry(failedAt: nil, now: 5) && !LogiHub.mayRetry(failedAt: 100, now: 130) && LogiHub.mayRetry(failedAt: 100, now: 100 + LogiHub.retryDelay), "souris muette : nouvel essai espacé")
+        check(Actions.needsMainThread(.missionControl) && Actions.needsMainThread(.launchpad) && !Actions.needsMainThread(.keystroke) && !Actions.needsMainThread(.playPause) && !Actions.needsMainThread(.script), "seul le Dock passe par le fil principal")
         let link = FakeLink(), logi = LogiMouse(link)
         let state = logi.read()
         check(state.resolutions.first == 400 && state.resolutions.last == 4000 && state.dpi == 1000 && state.battery == 80, "lecture de la souris")
@@ -413,6 +468,15 @@ extension SelfTest {
         check(!sent.take().isEmpty, "maintenu : touche enfoncée")
         _ = mouse(.otherMouseUp, 3)
         check(!sent.take().isEmpty, "maintenu : touche relâchée")
+
+        // Fil principal occupé (interface qui se redessine) : l'action part quand même, sans attendre qu'il se libère.
+        c = Config(); c.general.set("3", z); apply()
+        let pressedAt = Double(DispatchTime.now().uptimeNanoseconds) / 1e9
+        _ = mouse(.otherMouseDown, 3)
+        Thread.sleep(forTimeInterval: 0.15)              // sans faire tourner la boucle principale
+        let early = sent.takeTimed().filter { $0.event.type == .keyDown }
+        check(early.count == 1 && early[0].time - pressedAt < 0.08, "action partie malgré un fil principal occupé")
+        _ = mouse(.otherMouseUp, 3); wait(); _ = sent.take()
 
         c = Config(); c.general.comfort.debounce = true; c.general.comfort.debounceMs = 60; apply()
         check(!mouse(.leftMouseDown, 0) && !mouse(.leftMouseUp, 0), "premier clic gauche intact")

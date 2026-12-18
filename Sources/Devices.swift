@@ -38,7 +38,19 @@ final class HIDServices: @unchecked Sendable {
 
     private func value(_ s: AnyObject, _ k: String) -> AnyObject? { copyProperty?(s, k as CFString)?.takeRetainedValue() }
 
-    func mice() -> [Service] {
+    private let cacheLock = NSLock()
+    private var cached: (time: Double, list: [Service])?
+
+    /// Relevé récent réutilisé : un tour de minuterie en demandait trois (liste, vitesse, pointeur), chacun avec un nouveau client.
+    func mice(maxAge: Double = 0.5) -> [Service] {
+        let now = Double(DispatchTime.now().uptimeNanoseconds) / 1e9
+        if let c = cacheLock.withLock({ cached }), now - c.time < maxAge { return c.list }
+        let list = fetchMice()
+        cacheLock.withLock { cached = (now, list) }
+        return list
+    }
+
+    private func fetchMice() -> [Service] {
         // Nouveau client à chaque relevé : la liste suit les branchements.
         guard let create = Self.sym("IOHIDEventSystemClientCreate", Create.self), let client = create(kCFAllocatorDefault)?.takeRetainedValue(),
               let list = copyServices?(client)?.takeRetainedValue() as? [AnyObject] else { return [] }
