@@ -94,7 +94,7 @@ struct OverviewPage: View {
     @ObservedObject var m: Model
     var body: some View {
         columns {
-            Card(title: L.t("tab.1"), more: m.detecting ? L.t("detect.done", m.detected) : L.t("detect.start"), moreAction: { m.setDetecting(!m.detecting) }, grow: true) {
+            Card(title: L.t("tab.1"), more: m.detecting ? L.t(m.detected == 1 ? "detect.doneOne" : "detect.done", m.detected) : L.t("detect.start"), moreAction: { m.setDetecting(!m.detecting) }, grow: true) {
                 if m.detecting { DetectionNote(m: m) }
                 MouseDrawing(m: m, compact: true).frame(height: 180)
                 ScrollView { rows }.frame(maxHeight: .infinity)
@@ -183,7 +183,7 @@ struct ButtonsPage: View {
                 }
                 MouseDrawing(m: m).frame(height: 210).padding(.horizontal, -13)
             }
-            Card(title: L.t("buttons.table"), more: m.detecting ? L.t("detect.done", m.detected) : L.t("detect.start"), moreAction: { m.setDetecting(!m.detecting) }, grow: true) {
+            Card(title: L.t("buttons.table"), more: m.detecting ? L.t(m.detected == 1 ? "detect.doneOne" : "detect.done", m.detected) : L.t("detect.start"), moreAction: { m.setDetecting(!m.detecting) }, grow: true) {
                 if m.detecting { DetectionNote(m: m) }
                 ScrollView {
                     VStack(spacing: 0) {

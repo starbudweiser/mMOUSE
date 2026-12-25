@@ -234,6 +234,7 @@ enum L {
 
         "detect.allowInput": ["Autoriser la Surveillance de la saisie", "Allow Input Monitoring", "Permitir Monitorización de entrada", "Consenti Monitoraggio input"],
         "detect.done": ["Terminer (%d détectés)", "Finish (%d found)", "Terminar (%d detectados)", "Fine (%d rilevati)"],
+        "detect.doneOne": ["Terminer (%d détecté)", "Finish (%d found)", "Terminar (%d detectado)", "Fine (%d rilevato)"],
         "detect.hint": ["Actionnez chaque bouton et molette de la souris, puis cliquez sur Terminer.", "Use every button and wheel of the mouse, then click Finish.", "Accione cada botón y rueda del ratón y haga clic en Terminar.", "Aziona ogni pulsante e rotella del mouse, poi fai clic su Fine."],
         "detect.invite": ["Détectez vos boutons : la liste s'adapte à votre souris.", "Detect your buttons: the list adapts to your mouse.", "Detecte sus botones: la lista se adapta a su ratón.", "Rileva i pulsanti: l'elenco si adatta al tuo mouse."],
         "detect.missing": ["Un bouton absent est géré par la souris elle-même.", "A missing button is handled by the mouse itself.", "Un botón ausente lo gestiona el propio ratón.", "Un pulsante assente è gestito dal mouse stesso."],
