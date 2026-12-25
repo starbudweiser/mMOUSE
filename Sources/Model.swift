@@ -238,7 +238,7 @@ final class Model: ObservableObject {
         case let .scroll(v, h, pixels):
             let value = v != 0 ? v : h
             line = LogLine(source: L.t(v != 0 ? (value > 0 ? "log.wheelUp" : "log.wheelDown") : "log.wheelSide"),
-                           result: L.t(pixels ? "log.pixels" : (v != 0 ? "log.lines" : "log.columns"), abs(value)))
+                           result: L.t(pixels ? "log.pixels" : (v != 0 ? (abs(value) == 1 ? "log.line" : "log.lines") : "log.columns"), abs(value)))
         case let .zoom(d): line = LogLine(source: L.t("log.wheelZoom"), result: L.t(d > 0 ? "log.zoomIn" : "log.zoomOut"))
         }
         log.insert(line, at: 0); if log.count > 7 { log.removeLast() }

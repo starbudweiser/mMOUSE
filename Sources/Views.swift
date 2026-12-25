@@ -249,7 +249,7 @@ enum Dialogs {
         guard let url = LinearImport.file, let data = try? Data(contentsOf: url),
               let result = LinearImport.read(data, into: Model.shared.config) else { alert(L.t("lm.failed")); return }
         let a = NSAlert(); a.messageText = Brand.name
-        var text = L.t("lm.found", result.imported)
+        var text = L.t(result.imported == 1 ? "lm.foundOne" : "lm.found", result.imported)
         if !result.skipped.isEmpty { text += "\n\n" + L.t("lm.skipped") + " " + result.skipped.sorted().joined(separator: ", ") + "." }
         a.informativeText = text
         a.addButton(withTitle: L.t("lm.apply")); a.addButton(withTitle: L.t("common.cancel"))
