@@ -29,6 +29,9 @@ if [ ${#ARCHS[@]} -gt 1 ]; then lipo -create build/mMOUSE-arm64 build/mMOUSE-x86
 
 sed -e "s/__ID__/$ID/g" -e "s/__NAME__/$NAME/g" -e "s/__VERSION__/$VERSION/g" -e "s/__BUILD__/$BUILD/g" Resources/Info.plist > "$APP/Contents/Info.plist"
 cp assets/mMOUSE.icns "$APP/Contents/Resources/AppIcon.icns"
+# Le catalogue garde le fond coloré quand macOS affiche les icônes en sombre (l'icns seul passe au noir).
+[ -f assets/compile/Assets.car ] || ./assets/make_car.sh
+cp assets/compile/Assets.car "$APP/Contents/Resources/"
 cp Resources/drawings.json Resources/mice.txt "$APP/Contents/Resources/"
 cp -R Resources/fonts "$APP/Contents/Resources/"
 for l in Resources/*.lproj; do cp -R "$l" "$APP/Contents/Resources/"; done
