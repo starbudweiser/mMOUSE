@@ -185,6 +185,8 @@ enum SelfTest {
 
         let problems = L.problems()
         check(problems.isEmpty, "langues : \(problems.joined(separator: ", "))")
+        let access = MainActor.assumeIsolated { SystemAccess.setUp(lang: { L.code }, why: L.table["wiz.axText"] ?? []); return SystemAccess.problems() }
+        check(access.isEmpty && SystemAccess.steps().count == 4, "marche à suivre de l'autorisation : \(access.joined(separator: ", "))")
 
         print(failed == 0 ? "OK : \(total) essais, \(L.table.count) textes × 4 langues" : "\(failed) échec(s) sur \(total)")
         return failed == 0 ? 0 : 1

@@ -7,13 +7,13 @@ d.cover(("Boutons, défilement, pointeur, gestes, profils par application et sou
 d.toc()
 
 S1 = ("Premiers pas", "Getting started")
-d.opener("1", S1, ("Installer mMOUSE, lui donner l'autorisation d'Accessibilité et reconnaître la fenêtre.",
-                   "Install mMOUSE, grant it Accessibility access and learn your way around the window."), "opener.jpg", S1)
+d.opener("1", S1, ("Installer mMOUSE, lui autoriser le contrôle du Mac et reconnaître la fenêtre.",
+                   "Install mMOUSE, allow it to control the Mac and learn your way around the window."), "opener.jpg", S1)
 d.add(title(S1, ("Au premier lancement", "On first launch")) +
       steps([("Téléchargez <code>mMOUSE.zip</code> sur la page des versions du dépôt, décompressez-le et placez l'application dans le dossier Applications. Il faut macOS 14 ou plus récent.",
               "Download <code>mMOUSE.zip</code> from the releases page of the repository, unzip it and move the app to your Applications folder. You need macOS 14 or later."),
-             ("Ouvrez mMOUSE, puis autorisez l'accès <b>Accessibilité</b>. Le bouton « Activer mMOUSE » reste grisé tant qu'il manque.",
-              "Open mMOUSE, then allow <b>Accessibility</b> access. The “Enable mMOUSE” button stays greyed out until you do."),
+             ("Ouvrez mMOUSE, puis autorisez le <b>contrôle du Mac</b> : un panneau donne les étapes. Le bouton « Activer mMOUSE » reste grisé tant qu'il manque.",
+              "Open mMOUSE, then allow <b>control of the Mac</b>: a panel gives the steps. The “Enable mMOUSE” button stays greyed out until you do."),
              ("Choisissez le démarrage à l'ouverture de session. Si Logi Options+ est installé, vous pouvez aussi demander son blocage automatique.",
               "Choose whether mMOUSE starts at login. If Logi Options+ is installed, you can also have it blocked automatically.")]) +
       shot("wizard", ("L'écran de préparation.", "The setup screen.")),
@@ -158,7 +158,7 @@ d.add(title(S7, ("La page Réglages", "The Settings page")) +
       table((["Carte", "Contenu"], ["Card", "Contents"]),
           [(["Service", "Démarrage à l'ouverture de session, relance après un arrêt imprévu, démarrage sans fenêtre"], ["Service", "Start at login, restart after an unexpected stop, start without a window"]),
            (["Icône et présence", "Barre de menus, Dock, les deux ou aucun ; batterie à côté de l'icône"], ["Icon and presence", "Menu bar, Dock, both or neither; battery next to the icon"]),
-           (["Autorisations", "Accessibilité, et Surveillance de la saisie pour les commandes que macOS ignore"], ["Permissions", "Accessibility, and Input Monitoring for commands macOS ignores"]),
+           (["Autorisations", "Contrôle du Mac, et Surveillance de la saisie pour les commandes que macOS ignore"], ["Permissions", "Control of the Mac, and Input Monitoring for commands macOS ignores"]),
            (["Mises à jour", "Installation automatique ou recherche à la demande"], ["Updates", "Automatic installation or check on demand"])]),
       S7)
 d.add(title(("Conserver et adapter", "Keep and adapt"), ("Import, apparence, secours", "Import, appearance, rescue")) +
@@ -173,7 +173,7 @@ d.add(title(("Conserver et adapter", "Keep and adapt"), ("Import, apparence, sec
       h3(("En cas de souci", "If something goes wrong")) +
       table((["Situation", "À faire"], ["Situation", "What to do"]),
           [(["La souris réagit mal", "<kbd>⌃ ⌥ ⌘ M</kbd> suspend tous les réglages."], ["The mouse misbehaves", "<kbd>⌃ ⌥ ⌘ M</kbd> pauses every setting."]),
-           (["Aucun réglage n'agit", "Vérifiez l'Accessibilité et que le service n'est pas suspendu."], ["Nothing takes effect", "Check Accessibility and that the service is not paused."]),
+           (["Aucun réglage n'agit", "Vérifiez le contrôle du Mac et que le service n'est pas suspendu."], ["Nothing takes effect", "Check control of the Mac and that the service is not paused."]),
            (["Actions en double", "Bloquez Logi Options+."], ["Actions happen twice", "Block Logi Options+."]),
            (["La souris Logitech ne répond pas", "Branchez-la en Bluetooth ou par câble et autorisez la Surveillance de la saisie."], ["The Logitech mouse does not answer", "Use Bluetooth or a cable and allow Input Monitoring."]),
            (["Plus de fenêtre ni d'icône", "Ouvrez de nouveau mMOUSE."], ["No window and no icon", "Open mMOUSE again."])]) +

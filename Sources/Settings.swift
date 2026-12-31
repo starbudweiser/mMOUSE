@@ -76,7 +76,7 @@ struct SettingsView: View {
 
     private var permissions: some View {
         Card(title: L.t("perm.title"), grow: true) {
-            permission("perm.ax", m.trusted) { Dialogs.openAccessibility() }
+            permission("perm.ax", m.trusted) { Dialogs.openAccess() }
             permission("perm.input", m.inputMonitoring) { Dialogs.openInputMonitoring() }
             Hint(L.t("perm.inputHint"))
         }
@@ -138,7 +138,7 @@ struct WizardView: View {
                 HStack(alignment: .center, spacing: 14) {
                     VStack(alignment: .leading, spacing: 6) { Text(L.t("wiz.axTitle")).fontWeight(.bold); Hint(L.t("wiz.axText")) }
                     Spacer(minLength: 0)
-                    if m.trusted { Pill(text: "✓ " + L.t("perm.granted")) } else { Button(L.t("perm.open")) { Dialogs.openAccessibility() }.buttonStyle(Btn(kind: .primary)) }
+                    if m.trusted { Pill(text: "✓ " + L.t("perm.granted")) } else { Button(L.t("perm.open")) { Dialogs.openAccess() }.buttonStyle(Btn(kind: .primary)) }
                 }
             }
             if m.logi.installed {

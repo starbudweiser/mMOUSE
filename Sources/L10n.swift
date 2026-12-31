@@ -345,14 +345,14 @@ enum L {
         "mod.fast": ["Défilement rapide", "Fast scrolling", "Desplazamiento rápido", "Scorrimento veloce"],
 
         "perm.title": ["Autorisations", "Permissions", "Permisos", "Autorizzazioni"],
-        "perm.ax": ["Accessibilité", "Accessibility", "Accesibilidad", "Accessibilità"],
+        "perm.ax": ["Contrôle du Mac", "Control of the Mac", "Control del Mac", "Controllo del Mac"],
         "perm.input": ["Surveillance de la saisie", "Input Monitoring", "Monitorización de entrada", "Monitoraggio input"],
         "perm.inputHint": ["La seconde permet de détecter les commandes que macOS ignore.", "The second one lets mMOUSE detect commands macOS ignores.", "El segundo permite detectar los comandos que macOS ignora.", "La seconda permette di rilevare i comandi ignorati da macOS."],
         "perm.granted": ["Accordée", "Granted", "Concedido", "Concessa"],
         "perm.missing": ["À accorder", "Not granted", "Por conceder", "Da concedere"],
         "perm.open": ["Ouvrir Réglages Système", "Open System Settings", "Abrir Ajustes del Sistema", "Apri Impostazioni di Sistema"],
-        "perm.axOk": ["Accessibilité accordée", "Accessibility granted", "Accesibilidad concedida", "Accessibilità concessa"],
-        "perm.axAsk": ["Autoriser l'Accessibilité", "Allow Accessibility", "Permitir Accesibilidad", "Consenti Accessibilità"],
+        "perm.axOk": ["Contrôle du Mac accordé", "Control of the Mac granted", "Control del Mac concedido", "Controllo del Mac concesso"],
+        "perm.axAsk": ["Autoriser le contrôle du Mac", "Allow control of the Mac", "Permitir el control del Mac", "Consenti il controllo del Mac"],
 
         "pointer.noAccel": ["Désactiver l'accélération", "Disable acceleration", "Desactivar aceleración", "Disattiva accelerazione"],
         "pointer.speed": ["Vitesse", "Speed", "Velocidad", "Velocità"],
@@ -456,7 +456,7 @@ enum L {
         "test.title": ["Test en direct", "Live test", "Prueba en directo", "Prova dal vivo"],
         "test.clear": ["Effacer", "Clear", "Borrar", "Cancella"],
         "test.zone": ["Cliquez ou faites défiler\npour essayer vos réglages", "Click or scroll\nto try your settings", "Haga clic o desplácese\npara probar sus ajustes", "Fai clic o scorri\nper provare le impostazioni"],
-        "test.off": ["Le test s'active avec le service\net l'accès Accessibilité", "The test needs the service\nand Accessibility access", "La prueba necesita el servicio\ny el acceso de Accesibilidad", "La prova richiede il servizio\ne l'accesso Accessibilità"],
+        "test.off": ["Le test s'active avec le service\net le contrôle du Mac", "The test needs the service\nand control of the Mac", "La prueba necesita el servicio\ny el control del Mac", "La prova richiede il servizio\ne il controllo del Mac"],
         "trigger.short": ["Court", "Short", "Corta", "Breve"],
         "trigger.long": ["Long", "Long", "Larga", "Lunga"],
         "trigger.double": ["Double", "Double", "Doble", "Doppio"],
@@ -470,7 +470,7 @@ enum L {
         "wiz.title": ["Préparez votre souris", "Set up your mouse", "Prepare su ratón", "Prepara il tuo mouse"],
         "wiz.detected": ["Souris détectée : %@", "Mouse detected: %@", "Ratón detectado: %@", "Mouse rilevato: %@"],
         "wiz.noMouse": ["Aucune souris détectée pour l'instant.", "No mouse detected yet.", "Aún no se detecta ningún ratón.", "Nessun mouse rilevato per ora."],
-        "wiz.axTitle": ["Autoriser l'accès Accessibilité", "Allow Accessibility access", "Permitir el acceso de Accesibilidad", "Consenti l'accesso Accessibilità"],
+        "wiz.axTitle": ["Autoriser le contrôle du Mac", "Allow control of the Mac", "Permitir el control del Mac", "Consenti il controllo del Mac"],
         "wiz.axText": ["mMOUSE en a besoin pour lire les clics et la molette, puis les remplacer.", "mMOUSE needs it to read clicks and the wheel, then replace them.", "mMOUSE lo necesita para leer los clics y la rueda y sustituirlos.", "mMOUSE ne ha bisogno per leggere clic e rotella e sostituirli."],
         "wiz.logiTitle": ["Logi Options+ est installé", "Logi Options+ is installed", "Logi Options+ está instalado", "Logi Options+ è installato"],
         "wiz.logiText": ["mMOUSE peut le bloquer quand une souris Logitech est connectée. Les claviers et les autres appareils perdent alors leurs réglages Logitech.", "mMOUSE can block it when a Logitech mouse is connected. Keyboards and other devices then lose their Logitech settings.", "mMOUSE puede bloquearlo cuando haya un ratón Logitech conectado. Los teclados y otros dispositivos pierden entonces sus ajustes de Logitech.", "mMOUSE può bloccarlo quando è collegato un mouse Logitech. Tastiere e altri dispositivi perdono allora le impostazioni Logitech."],
@@ -479,6 +479,6 @@ enum L {
         "wiz.startCheck": ["Démarrer à l'ouverture de session, en icône dans la barre de menus", "Start at login, as a menu bar icon", "Abrir al iniciar sesión, como icono en la barra de menús", "Avvia all'accesso, come icona nella barra menu"],
         "wiz.activate": ["Activer mMOUSE", "Enable mMOUSE", "Activar mMOUSE", "Attiva mMOUSE"],
         "wiz.ready": ["Tout est prêt.", "All set.", "Todo listo.", "È tutto pronto."],
-        "wiz.waiting": ["Le bouton s'active dès que l'accès Accessibilité est accordé.", "The button is enabled once Accessibility access is granted.", "El botón se activa al conceder el acceso de Accesibilidad.", "Il pulsante si attiva appena concesso l'accesso Accessibilità."],
+        "wiz.waiting": ["Le bouton s'active dès que l'autorisation est accordée.", "The button is enabled once the permission is granted.", "El botón se activa al conceder el permiso.", "Il pulsante si attiva appena concessa l'autorizzazione."],
     ]
 }

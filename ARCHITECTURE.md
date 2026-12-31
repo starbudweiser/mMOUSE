@@ -4,7 +4,7 @@ Swift, SwiftUI and AppKit, built with `swiftc` as a universal binary for macOS 1
 
 ## One process
 
-The same process runs the service and the interface, so a single Accessibility permission is enough. "Start at login" writes a user LaunchAgent (`~/Library/LaunchAgents/<bundle id>.agent.plist`) with `RunAtLoad` and `KeepAlive` limited to unsuccessful exits. Launched with `--service`, mMOUSE opens no window. It works inside the user session, not on the login screen.
+The same process runs the service and the interface, so a single permission to control the Mac is enough (`SystemAccess.swift`, shared module: full access is required, because access limited to some apps delivers no events). "Start at login" writes a user LaunchAgent (`~/Library/LaunchAgents/<bundle id>.agent.plist`) with `RunAtLoad` and `KeepAlive` limited to unsuccessful exits. Launched with `--service`, mMOUSE opens no window. It works inside the user session, not on the login screen.
 
 ## Sources
 

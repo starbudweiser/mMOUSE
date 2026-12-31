@@ -60,10 +60,8 @@ final class EventTap: @unchecked Sendable {
     func setWatching(_ on: Bool) { lock.withLock { watching = on } }
     func active(device: String) { lock.withLock { lastActive = device } }
 
-    static var trusted: Bool { AXIsProcessTrusted() }
-    static func askTrust() {
-        _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
-    }
+    /// Accès complet au Mac : un accès limité à certaines apps ne laisse passer aucun évènement.
+    static var trusted: Bool { SystemAccess.isFull }
 
     private static let systemDefined = CGEventType(rawValue: 14)!
 

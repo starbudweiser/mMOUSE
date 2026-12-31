@@ -34,6 +34,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         L.force(Config.load().app.language)
         Fonts.apply(Config.load().app.legibleFont)
         Socle.brand(Brand.name, color: Brand.pink)
+        SystemAccess.setUp(lang: { L.code }, why: L.table["wiz.axText"] ?? [], font: { ui($0 * CGFloat(Model.shared.shownZoom), $1) },
+                           textScale: { CGFloat(Model.shared.shownZoom) })
         model.start()
         model.applyTheme()
         NSApp.mainMenu = mainMenu()

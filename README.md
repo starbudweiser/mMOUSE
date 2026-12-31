@@ -25,7 +25,7 @@
 - Logi Options+: full block and restore, without uninstalling anything. Keyboards lose their Logitech settings while it is blocked.
 - French, English, Spanish, Italian. A highly legible font option. The whole interface can be shown from 90 to 150 %, from the settings or with ⌥ + and ⌥ − (⌘ works too), as far as the screen allows. Automatic updates.
 
-macOS asks for the Accessibility permission. Mouse identification and pointer settings rely on private macOS interfaces that a system update could break.
+mMOUSE needs permission to control the Mac. On macOS 27.3 or later you give it in System Settings › Privacy & Security › System & App Protection Override (mMOUSE shows the steps); on earlier versions, in Accessibility. Mouse identification and pointer settings rely on private macOS interfaces that a system update could break.
 
 ## Français
 

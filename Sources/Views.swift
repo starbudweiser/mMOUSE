@@ -144,7 +144,7 @@ struct Detail: View {
             HStack {
                 Spacer()
                 if m.trusted { Pill(text: "✓ " + L.t("perm.axOk")) }
-                else { Button(L.t("perm.axAsk")) { Dialogs.openAccessibility() }.buttonStyle(Btn()) }
+                else { Button(L.t("perm.axAsk")) { Dialogs.openAccess() }.buttonStyle(Btn()) }
                 Spacer()
             }
         }
@@ -231,9 +231,8 @@ enum Dialogs {
         guard p.runModal() == .OK, let url = p.url, let id = Bundle(url: url)?.bundleIdentifier else { return nil }
         return (id, FileManager.default.displayName(atPath: url.path).replacingOccurrences(of: ".app", with: ""))
     }
-    static func openAccessibility() {
-        EventTap.askTrust()
-        NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+    static func openAccess() {
+        SystemAccess.request(opensPane: true)
     }
     static func openInputMonitoring() {
         IOHIDRequestAccess(kIOHIDRequestTypeListenEvent)

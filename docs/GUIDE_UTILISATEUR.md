@@ -5,12 +5,23 @@ mMOUSE règle vos souris sous macOS depuis la barre de menus : boutons, défilem
 ## Installer et démarrer
 
 1. Téléchargez `mMOUSE.zip` sur la page des versions de [github.com/starbudweiser/mMOUSE](https://github.com/starbudweiser/mMOUSE/releases), décompressez-le et placez l'application dans Applications.
-2. Ouvrez mMOUSE et autorisez l'accès Accessibilité. Le bouton « Activer mMOUSE » reste grisé tant qu'il manque.
+2. Ouvrez mMOUSE et autorisez le contrôle du Mac (voir ci-dessous). Le bouton « Activer mMOUSE » reste grisé tant qu'il manque.
 3. Choisissez le démarrage à l'ouverture de session. Si Logi Options+ est installé, vous pouvez aussi demander son blocage automatique.
 
 ![Écran de préparation](img/wizard-fr.png)
 
 Tant que vous ne réglez rien, mMOUSE laisse la souris telle quelle. Chaque changement s'applique et s'enregistre aussitôt.
+
+### Autoriser le contrôle du Mac
+
+Avec macOS 27.3 ou plus récent, un petit panneau affiche les étapes. Cliquez sur « Ouvrir Réglages Système » : le volet « Ignorer les protections du système et des apps » s'ouvre et le panneau reste à côté.
+
+1. Cliquez sur +, puis sur mMOUSE sous « Demande récente ».
+2. Choisissez « Ignorer les protections système ». « Choisir des apps » ne suffit pas : mMOUSE ne recevrait ni les clics ni la molette.
+3. Validez chaque avertissement rouge, puis cliquez sur « Permettre d'ignorer les protections du système et des apps ».
+4. Entrez votre mot de passe si macOS le demande.
+
+Avant macOS 27.3, activez mMOUSE dans Réglages Système > Confidentialité et sécurité > Accessibilité. Une autorisation donnée avant la mise à jour vers macOS 27.3 reste valable.
 
 ## La fenêtre
 
@@ -101,7 +112,7 @@ Le blocage arrête l'agent de Logitech et l'empêche de redémarrer, sans rien d
 | Situation | À faire |
 | --- | --- |
 | La souris réagit mal | ⌃ ⌥ ⌘ M suspend tous les réglages. |
-| Aucun réglage n'agit | Vérifiez l'Accessibilité et que le service n'est pas suspendu. |
+| Aucun réglage n'agit | Vérifiez l'autorisation de contrôler le Mac et que le service n'est pas suspendu. |
 | Actions en double | Bloquez Logi Options+. |
 | La souris Logitech ne répond pas | Bluetooth ou câble, et Surveillance de la saisie autorisée. |
 | Plus de fenêtre ni d'icône | Ouvrez de nouveau mMOUSE. |

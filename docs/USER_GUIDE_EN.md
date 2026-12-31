@@ -5,12 +5,23 @@ mMOUSE sets up your mice on macOS from the menu bar: buttons, scrolling, pointer
 ## Install and start
 
 1. Download `mMOUSE.zip` from the releases page at [github.com/starbudweiser/mMOUSE](https://github.com/starbudweiser/mMOUSE/releases), unzip it and move the app to Applications.
-2. Open mMOUSE and allow Accessibility access. The "Enable mMOUSE" button stays greyed out until you do.
+2. Open mMOUSE and allow control of the Mac (see below). The "Enable mMOUSE" button stays greyed out until you do.
 3. Choose whether it starts at login. If Logi Options+ is installed, you can also have it blocked automatically.
 
 ![Setup screen](img/wizard-en.png)
 
 Until you set something, mMOUSE leaves the mouse as it is. Every change is applied and saved at once.
+
+### Allow control of the Mac
+
+On macOS 27.3 or later, a small panel shows the steps. Click "Open System Settings": the "System & App Protection Override" pane opens and the panel stays beside it.
+
+1. Click +, then mMOUSE under "Recently Requested".
+2. Choose "Override System Protections". "Choose Apps" is not enough: mMOUSE would receive neither clicks nor the wheel.
+3. Accept each red warning, then click "Allow System & App Protection Override".
+4. Enter your password if macOS asks for it.
+
+Before macOS 27.3, turn mMOUSE on in System Settings > Privacy & Security > Accessibility. A permission given before updating to macOS 27.3 stays valid.
 
 ## The window
 
@@ -101,7 +112,7 @@ Blocking stops the Logitech agent and keeps it from restarting, without uninstal
 | Situation | What to do |
 | --- | --- |
 | The mouse misbehaves | ⌃ ⌥ ⌘ M pauses every setting. |
-| Nothing takes effect | Check Accessibility and that the service is not paused. |
+| Nothing takes effect | Check the permission to control the Mac and that the service is not paused. |
 | Actions happen twice | Block Logi Options+. |
 | The Logitech mouse does not answer | Bluetooth or cable, and Input Monitoring allowed. |
 | No window and no icon | Open mMOUSE again. |

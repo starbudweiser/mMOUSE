@@ -25,8 +25,8 @@ P2 = ("Comment ça marche", "How it works")
 d.opener("2", P2, ("Autoriser, détecter, affecter. La fenêtre peut ensuite rester fermée.",
                    "Allow, detect, assign. After that the window can stay closed."), "opener.jpg", P2, right=True)
 d.add(title(P2, ("En quatre étapes", "In four steps")) +
-      steps([("<b>Autoriser.</b> L'accès Accessibilité permet à mMOUSE de lire les clics et la molette, puis de les remplacer.",
-              "<b>Allow.</b> Accessibility access lets mMOUSE read clicks and the wheel, then replace them."),
+      steps([("<b>Autoriser.</b> Le contrôle du Mac permet à mMOUSE de lire les clics et la molette, puis de les remplacer.",
+              "<b>Allow.</b> Control of the Mac lets mMOUSE read clicks and the wheel, then replace them."),
              ("<b>Détecter.</b> Actionnez chaque commande : mMOUSE retient ce que votre souris envoie et la montre sur un schéma.",
               "<b>Detect.</b> Use each control: mMOUSE records what your mouse sends and shows it on a drawing."),
              ("<b>Affecter.</b> Choisissez une action par bouton, réglez la molette et le pointeur, essayez dans le test en direct.",
@@ -43,7 +43,7 @@ d.add(title(P3, ("Fiche technique", "Facts and limits")) +
           [(["Version", "1.4.3, licence MIT"], ["Version", "1.4.3, MIT license"]),
            (["Système", "macOS 14 ou plus, Apple Silicon et Intel"], ["System", "macOS 14 or later, Apple Silicon and Intel"]),
            (["Langues", "Français, anglais, espagnol, italien"], ["Languages", "French, English, Spanish, Italian"]),
-           (["Autorisations", "Accessibilité ; Surveillance de la saisie pour certaines commandes et Logitech"], ["Permissions", "Accessibility; Input Monitoring for some commands and Logitech"]),
+           (["Autorisations", "Contrôle du Mac ; Surveillance de la saisie pour certaines commandes et Logitech"], ["Permissions", "Control of the Mac; Input Monitoring for some commands and Logitech"]),
            (["Données", "Réglages dans un fichier sur le Mac, lisible par vous seul"], ["Data", "Settings in a file on your Mac, readable by you only"])]) +
       h3(("Limites", "Limits")) +
       bullets([("Les souris derrière un récepteur Logitech Unifying ou Bolt n'ont pas encore les réglages matériels, et leur dessin se choisit à la main.",
